@@ -1,0 +1,8 @@
+{
+  "name": "Blox Seas 3D",
+  "description": "Tựa game web 3D Action RPG góc nhìn thứ ba phong cách Blox Fruits Sea 4 trên nền tảng Three.js với Trái Cao Su Thần Thoại Gomu Gomu no Mi / Sun God Nika (Gear 1 đến Gear 5), 4 hòn đảo, 2 Phe, 5 Tộc V3, 4 Súng, 3 Thủy Quái 3M HP và Raid 5 Đảo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
