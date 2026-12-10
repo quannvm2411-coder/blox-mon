@@ -866,6 +866,7 @@ export function createNpcModel(npc: NpcDef, maxAnisotropy: number): THREE.Group 
     v4_archmage: { shirt: 0xf8fafc, hat: 0xfacc15, marker: 0xfacc15 },
     melee_master: { shirt: 0x0f172a, hat: 0xf97316, marker: 0x38bdf8 },
     sword_master: { shirt: 0x3b0764, hat: 0xe879f9, marker: 0x34d399 },
+    race_alchemist: { shirt: 0x065f46, hat: 0x34d399, marker: 0x10b981 },
   };
   const pal = colors[npc.type];
 

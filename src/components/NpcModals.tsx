@@ -95,7 +95,6 @@ interface NpcModalsProps {
   redeemedCodes: string[];
   activeBots: PlayerBotHudItem[];
   onChangeSettings: (next: GameSettings) => void;
-  onActivateGear5Full: () => void;
   onResetCharacter: () => void;
   onClose: () => void;
   onAcceptQuest: (questId: string) => void;
@@ -127,6 +126,9 @@ interface NpcModalsProps {
   onAdminUnlockV4All: (raceId?: RaceId) => void;
   onAdminSummonSeaEvent: () => void;
   onAdminSummonTitanBoss: () => void;
+  onAdminSummonKraken: () => void;
+  onUpgradeRaceV2: () => void;
+  onUpgradeRaceV3: () => void;
   onSummonBot: (type: PlayerBotType, mode: PlayerBotMode) => void;
   onRemoveBot: (id: string) => void;
   onClearBots: () => void;
@@ -147,7 +149,6 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
   redeemedCodes,
   activeBots,
   onChangeSettings,
-  onActivateGear5Full,
   onResetCharacter,
   onClose,
   onAcceptQuest,
@@ -179,6 +180,9 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
   onAdminUnlockV4All,
   onAdminSummonSeaEvent,
   onAdminSummonTitanBoss,
+  onAdminSummonKraken,
+  onUpgradeRaceV2,
+  onUpgradeRaceV3,
   onSummonBot,
   onRemoveBot,
   onClearBots,
@@ -246,7 +250,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
         <div className="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-slate-800">
           <div className="font-display text-lg font-bold text-white flex items-center gap-2">
             {modal.kind === 'npc' && modal.npc.name}
-            {modal.kind === 'inventory' && 'Balo & Kho Đồ Sea 4 (Đổi Trái · Súng · Tộc V3 · Phe)'}
+            {modal.kind === 'inventory' && 'Balo & Kho Đồ (Trái · Súng · Võ V2 · Kiếm · Tộc · Phe)'}
             {modal.kind === 'stats' && 'Bảng Chỉ Số Nhân Vật (Max 3,000)'}
             {modal.kind === 'settings' && '⚙️ Cài Đặt Hệ Thống & Đặc Quyền (Esc)'}
             {modal.kind === 'help' && 'Hướng Dẫn Điều Khiển & Hệ Thống Sea 4'}
@@ -434,7 +438,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                         <span className="font-bold text-white">{gun.name}</span>
                         <span className="text-xs text-slate-400">· {gun.vietnameseName}</span>
                         <span className="font-num text-xs text-amber-300">
-                          Mastery Lv.{saveData.mastery[gun.id]?.level ?? 600}
+                          Mastery Lv.{saveData.mastery[gun.id]?.level ?? 1}
                         </span>
                       </div>
                       <p className="text-xs text-slate-400 mt-1">{gun.description}</p>
@@ -465,11 +469,11 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
             </div>
           )}
 
-          {/* 3B. RACE V3 & FACTION MASTER NPC */}
+          {/* 3B. RACE & FACTION MASTER NPC */}
           {modal.kind === 'npc' && modal.npc.type === 'race' && (
             <div className="space-y-4">
               <div className="p-3.5 rounded-xl bg-slate-950/90 border border-cyan-500/40 text-xs text-slate-300">
-                Đổi tự do &amp; miễn phí giữa <b>5 Chủng Tộc V3</b> (phím <b>[T]</b>) và <b>2 Phe</b> Hải Tặc / Hải Quân!
+                Đổi Chủng Tộc gốc &amp; <b>2 Phe</b> Hải Tặc / Hải Quân. Cấp tộc hiện tại của bạn: <b className="text-amber-300">Tộc V{saveData.raceTier}</b>. Muốn tiến hóa V1 → V2 → V3 (mở khóa phím <b>[T]</b>), hãy gặp <b>Nhà Khoa Học Tộc · Alchemist Arowe</b> ngay gần đây!
               </div>
 
               <div>
@@ -503,7 +507,9 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
               </div>
 
               <div>
-                <div className="text-xs font-bold text-cyan-300 mb-2">Chọn Chủng Tộc V3:</div>
+                <div className="text-xs font-bold text-cyan-300 mb-2">
+                  Chọn Chủng Tộc (Bậc hiện giữ nguyên: V{saveData.raceTier}):
+                </div>
                 <div className="space-y-2">
                   {RACE_LIST.map((race) => {
                     const active = saveData.race === race.id;
@@ -521,9 +527,11 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                             <span>{race.icon}</span>
                             <span>{race.vietnameseName}</span>
                           </div>
-                          <div className="text-[11px] text-slate-300 mt-0.5">{race.passiveDesc}</div>
+                          <div className="text-[11px] text-slate-300 mt-0.5">
+                            <b>Nội tại (V2+):</b> {race.passiveDesc}
+                          </div>
                           <div className="text-[11px] text-amber-200 mt-0.5">
-                            <b>[T] {race.activeName}:</b> {race.activeDesc}
+                            <b>[T] (V3+): {race.activeName}:</b> {race.activeDesc}
                           </div>
                         </div>
                         <button
@@ -544,6 +552,163 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
               </div>
             </div>
           )}
+
+          {/* 3C. RACE ALCHEMIST AROWE (V1 -> V2 -> V3 EVOLUTION QUESTS) */}
+          {modal.kind === 'npc' && modal.npc.type === 'race_alchemist' && (() => {
+            const p = saveData.unlockProgress;
+            const curTier = saveData.raceTier;
+            const curRace = RACES[saveData.race];
+
+            // V1 -> V2 checks
+            const v2LvOk = saveData.level >= 850;
+            const v2BeliOk = saveData.beli >= 500_000;
+            const v2FlowersOk = p.redFlower && p.blueFlower && p.yellowFlower;
+            const canUpgradeV2 = curTier === 1 && v2LvOk && v2BeliOk && v2FlowersOk;
+
+            // V2 -> V3 checks
+            const v3LvOk = saveData.level >= 1500;
+            const v3BeliOk = saveData.beli >= 2_000_000;
+            let v3TaskTitle = '';
+            let v3TaskSub = '';
+            let v3TaskOk = false;
+            if (saveData.race === 'shark') {
+              v3TaskTitle = `Hạ Thủy Quái (Sea Beast): ${p.seaBeastsKilled} / 1`;
+              v3TaskSub = 'Ra vùng Biển Sâu (>800m) săn 1 Thủy Quái';
+              v3TaskOk = p.seaBeastsKilled >= 1;
+            } else if (saveData.race === 'angel') {
+              const enelDone = p.thunderGodKills >= 1 || p.sea1BossesDefeated.includes('enel_thunder');
+              v3TaskTitle = `Hạ Boss Thần Sấm Enel: ${enelDone ? '1 / 1' : '0 / 1'}`;
+              v3TaskSub = 'Tiêu diệt Thần Sấm tại Đảo Trên Trời (Skylands) hoặc TP Bánh Răng';
+              v3TaskOk = enelDone;
+            } else if (saveData.race === 'mink') {
+              v3TaskTitle = `Nhặt Rương Kho Báu: ${p.chestsCollected} / 30`;
+              v3TaskSub = 'Thu thập đủ 30 Rương Vàng trên các hòn đảo';
+              v3TaskOk = p.chestsCollected >= 30;
+            } else if (saveData.race === 'ghoul') {
+              v3TaskTitle = `Hạ Boss Bất Kỳ: ${p.bossesKilled} / 5`;
+              v3TaskSub = 'Tiêu diệt tổng cộng 5 con Boss đảo hoặc Raid';
+              v3TaskOk = p.bossesKilled >= 5;
+            } else {
+              v3TaskTitle = `Hoàn Thành Raid 5 Đảo: ${p.raidsCompleted} / 1`;
+              v3TaskSub = 'Mua Chip ở Raid Scientist và dọn sạch 5 Đảo Raid';
+              v3TaskOk = p.raidsCompleted >= 1;
+            }
+            const canUpgradeV3 = curTier === 2 && v3LvOk && v3BeliOk && v3TaskOk;
+
+            return (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-slate-950/95 border border-emerald-500/50">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-display text-base font-extrabold text-emerald-300">
+                      🧪 Tiến Hóa Chủng Tộc · {curRace.icon} {curRace.vietnameseName}
+                    </div>
+                    <span className="font-num text-xs font-extrabold px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-400/60 text-emerald-200">
+                      Hiện Tại: TỘC V{curTier}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Hoàn thành chuỗi thử thách cổ đại để tiến hóa từ <b>V1 → V2 → V3</b> (rồi lên Đền Cổ Thần thức tỉnh <b>V4</b>)!
+                  </p>
+                </div>
+
+                {/* STAGE 1: V1 -> V2 */}
+                <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-amber-300">
+                      Giai Đoạn 1: Tiến Hóa Tộc V1 → V2 (Mở khóa Nội Tại &amp; Ngoại Hình 3D)
+                    </span>
+                    {curTier >= 2 && (
+                      <span className="text-[11px] font-bold text-emerald-400">Đã Hoàn Thành ✓</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className={`p-2 rounded-lg border ${curTier >= 2 || v2LvOk ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>Level {saveData.level} / 850</span><span>{curTier >= 2 || v2LvOk ? '✓' : '✗'}</span></div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 2 || v2BeliOk ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between font-num"><span>500,000 Beli</span><span>{curTier >= 2 || v2BeliOk ? '✓' : '✗'}</span></div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 2 || p.redFlower ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>🌹 Hoa Đỏ (Ban Ngày)</span><span>{curTier >= 2 || p.redFlower ? '✓' : '0/1'}</span></div>
+                      <div className="text-[10px] text-slate-400">Mọc ở Đảo Trung Tâm gần Tượng Chiến Binh</div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 2 || p.blueFlower ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>💠 Hoa Xanh (Ban Đêm)</span><span>{curTier >= 2 || p.blueFlower ? '✓' : '0/1'}</span></div>
+                      <div className="text-[10px] text-slate-400">Mọc ở Rừng Rậm (Jungle) vào ban đêm</div>
+                    </div>
+                    <div className={`sm:col-span-2 p-2 rounded-lg border ${curTier >= 2 || p.yellowFlower ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>🌼 Hoa Vàng (Drop Quái)</span><span>{curTier >= 2 || p.yellowFlower ? '✓' : '0/1'}</span></div>
+                      <div className="text-[10px] text-slate-400">Tỷ lệ rớt 25% khi hạ quái thường hoặc 100% khi hạ Boss (lúc ở Tộc V1)</div>
+                    </div>
+                  </div>
+                  {curTier === 1 && (
+                    <button
+                      type="button"
+                      disabled={!canUpgradeV2}
+                      onClick={() => {
+                        onUpgradeRaceV2();
+                      }}
+                      className={`w-full py-2.5 rounded-xl font-bold text-xs cursor-pointer ${
+                        canUpgradeV2
+                          ? 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-lg'
+                          : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      {canUpgradeV2 ? '🧪 TIẾN HÓA LÊN TỘC V2 NGAY (-500,000 Beli)' : '🔒 Chưa Đủ Điều Kiện Tiến Hóa V2'}
+                    </button>
+                  )}
+                </div>
+
+                {/* STAGE 2: V2 -> V3 */}
+                <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-cyan-300">
+                      Giai Đoạn 2: Tiến Hóa Tộc V2 → V3 (Mở Khóa Tuyệt Kỹ [T])
+                    </span>
+                    {curTier >= 3 && (
+                      <span className="text-[11px] font-bold text-emerald-400">Đã Hoàn Thành ✓</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className={`p-2 rounded-lg border ${curTier >= 2 ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>Đạt Tộc V2</span><span>{curTier >= 2 ? '✓' : '✗'}</span></div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 3 || v3LvOk ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>Level {saveData.level} / 1,500</span><span>{curTier >= 3 || v3LvOk ? '✓' : '✗'}</span></div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 3 || v3BeliOk ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between font-num"><span>2,000,000 Beli</span><span>{curTier >= 3 || v3BeliOk ? '✓' : '✗'}</span></div>
+                    </div>
+                    <div className={`p-2 rounded-lg border ${curTier >= 3 || v3TaskOk ? 'bg-emerald-950/45 border-emerald-500/60 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300'}`}>
+                      <div className="font-bold flex justify-between"><span>{v3TaskTitle}</span><span>{curTier >= 3 || v3TaskOk ? '✓' : '✗'}</span></div>
+                      <div className="text-[10px] text-slate-400">{v3TaskSub}</div>
+                    </div>
+                  </div>
+                  {curTier === 2 && (
+                    <button
+                      type="button"
+                      disabled={!canUpgradeV3}
+                      onClick={() => {
+                        onUpgradeRaceV3();
+                      }}
+                      className={`w-full py-2.5 rounded-xl font-bold text-xs cursor-pointer ${
+                        canUpgradeV3
+                          ? 'bg-gradient-to-r from-cyan-500 to-sky-400 hover:from-cyan-400 hover:to-sky-300 text-slate-950 shadow-lg'
+                          : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      {canUpgradeV3 ? '⚡ TIẾN HÓA LÊN TỘC V3 & MỞ KHÓA [T] (-2,000,000 Beli)' : '🔒 Chưa Đủ Điều Kiện Tiến Hóa V3'}
+                    </button>
+                  )}
+                </div>
+
+                {/* STAGE 3: V4 HINT */}
+                <div className="p-3 rounded-xl bg-amber-950/35 border border-amber-500/40 text-[11px] text-amber-200">
+                  🌟 <b>Giai Đoạn 3 (Tộc V4 [Y]):</b> Sau khi đạt <b>Tộc V3</b> &amp; <b>Lv.2,500</b>, hãy lên <b>Đỉnh Đền Cổ Thần</b> hạ <b>Boss Đại Đế (10.5M HP)</b> lấy Bánh Răng Cổ Đại và gặp <b>Đại Pháp Sư Cổ Đại</b>!
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 4. BLOX FRUIT GACHA NPC */}
           {modal.kind === 'npc' && modal.npc.type === 'gacha' && (
@@ -740,25 +905,21 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onActivateGear5Full();
-                  onClose();
-                }}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-500 via-amber-400 to-yellow-300 hover:from-rose-400 hover:via-amber-300 hover:to-yellow-200 text-slate-950 font-display font-extrabold text-sm shadow-xl cursor-pointer"
-              >
-                ☀️ Kích hoạt ngay Gear 5: Sun God Nika + Full 100% Nộ!
-              </button>
+              <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-400/50 text-xs text-amber-200">
+                ☀️ Để dùng sức mạnh <b>Gear 1–5 Nika</b> &amp; <b>Gear 6 [G]</b>, hãy quay Gacha hoặc mua Trái <b>Gomu Gomu no Mi</b> tại Cửa Hàng Trái Ác Quỷ rồi luyện Mastery!
+              </div>
             </div>
           )}
 
           {/* 4D. ĐẠI PHÁP SƯ CỔ ĐẠI (RACE V4 AWAKENING NPC) */}
           {modal.kind === 'npc' && modal.npc.type === 'v4_archmage' && (() => {
+            const hasTier3 = saveData.raceTier >= 3;
+            const hasLevel = saveData.level >= 2500;
             const hasGear = saveData.hasAncientGear;
             const hasBeli = saveData.beli >= V4_UNLOCK_BELI;
             const hasFrags = saveData.fragments >= V4_UNLOCK_FRAGMENTS;
-            const canUnlock = saveData.v4Unlocked || (hasGear && hasBeli && hasFrags);
+            const canUnlock =
+              saveData.v4Unlocked || (hasTier3 && hasLevel && hasGear && hasBeli && hasFrags);
 
             return (
               <div className="space-y-4">
@@ -768,7 +929,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                       🏛️ Nghi Thức Thức Tỉnh Chủng Tộc V4
                     </div>
                     <p className="text-xs text-slate-300 mt-1">
-                      Đánh bại <b>Boss Đại Đế Thức Tỉnh (10,000,000 HP)</b> trên Đỉnh Đền Cổ Thần để đoạt <b>Mảnh Vỡ Thiên Cổ</b>, sau đó dâng lễ vật để mở khóa sức mạnh Tộc V4 <b>[Y]</b> (+50% HP, Energy, Sát thương, +30% Tốc độ &amp; Tuyệt kỹ riêng)!
+                      Đạt <b>Tộc V3</b> + <b>Lv.2,500</b> và đánh bại <b>Boss Đại Đế Thức Tỉnh (10,500,000 HP)</b> trên Đỉnh Đền Cổ Thần để đoạt <b>Mảnh Vỡ Thiên Cổ</b>, sau đó dâng lễ vật để mở khóa sức mạnh Tộc V4 <b>[Y]</b>!
                     </p>
                   </div>
                 </div>
@@ -778,7 +939,39 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                   <div className="text-xs font-bold text-slate-300 mb-1">
                     Yêu cầu Thức Tỉnh Tộc V4 (1 lần mở khóa cho cả 5 Chủng Tộc):
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div
+                      className={`p-2.5 rounded-lg border ${
+                        hasTier3 || saveData.v4Unlocked
+                          ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div className="font-bold flex items-center justify-between">
+                        <span>🧬 Đạt Tộc V3 (Hiện V{saveData.raceTier})</span>
+                        <span>{hasTier3 || saveData.v4Unlocked ? '✓' : '✗'}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        Tiến hóa tại Alchemist Arowe
+                      </div>
+                    </div>
+
+                    <div
+                      className={`p-2.5 rounded-lg border ${
+                        hasLevel || saveData.v4Unlocked
+                          ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div className="font-bold flex items-center justify-between font-num">
+                        <span>Level {saveData.level} / 2,500</span>
+                        <span>{hasLevel || saveData.v4Unlocked ? '✓' : '✗'}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        Cấp độ tối thiểu Thức Tỉnh V4
+                      </div>
+                    </div>
+
                     <div
                       className={`p-2.5 rounded-lg border ${
                         hasGear || saveData.v4Unlocked
@@ -791,7 +984,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                         <span>{hasGear || saveData.v4Unlocked ? '✓' : '0/1'}</span>
                       </div>
                       <div className="text-[10px] text-slate-400 mt-0.5">
-                        Rớt 100% từ Boss Đại Đế
+                        Rớt 100% từ Boss Đại Đế (10.5M HP)
                       </div>
                     </div>
 
@@ -812,7 +1005,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                     </div>
 
                     <div
-                      className={`p-2.5 rounded-lg border ${
+                      className={`sm:col-span-2 p-2.5 rounded-lg border ${
                         hasFrags || saveData.v4Unlocked
                           ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-200'
                           : 'bg-slate-900 border-slate-700 text-slate-300'
@@ -849,7 +1042,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                     ? '🌟 Đã Mở Khóa Tộc V4 · Nạp Đầy 100% Nộ & Sẵn Sàng [Y]!'
                     : canUnlock
                       ? '🌟 THỨC TỈNH TỘC V4 NGAY (-50M Beli, -50k ƒ, -1 Mảnh Vỡ)'
-                      : '🔒 Chưa đủ điều kiện (Hạ Boss Đại Đế 10M HP & tích đủ 50M Beli + 50k ƒ)'}
+                      : '🔒 Chưa đủ điều kiện (Cần Tộc V3 · Lv.2,500 · Boss Đại Đế 10.5M HP · 50M Beli · 50k ƒ)'}
                 </button>
 
                 {/* 5 Race V4 Showcase */}
@@ -910,7 +1103,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
               reqs.push(
                 { label: `Level ${saveData.level.toLocaleString('vi-VN')} / 2,500`, sub: 'Cấp độ yêu cầu', met: saveData.level >= 2500 },
                 { label: `Sea Beast: ${p.seaBeastsKilled} / 3`, sub: 'Hạ Thủy Quái Sea Event', met: p.seaBeastsKilled >= 3 },
-                { label: `Boss Titan: ${p.titanKills} / 1`, sub: 'Hạ Boss Đại Đế (10M HP)', met: p.titanKills >= 1 },
+                { label: `Boss Titan: ${p.titanKills} / 1`, sub: 'Hạ Boss Đại Đế (10.5M HP)', met: p.titanKills >= 1 },
                 { label: '15,000,000 Beli', sub: `Có: $${saveData.beli.toLocaleString('vi-VN')}`, met: saveData.beli >= 15_000_000 },
                 { label: '15,000 Fragments', sub: `Có: ƒ ${saveData.fragments.toLocaleString('vi-VN')}`, met: saveData.fragments >= 15_000 },
               );
@@ -1225,16 +1418,16 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
               <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs text-slate-400">
-                    Đang trang bị Ô [1] Trái · [2] Súng · [3] Võ V2 · [4] Kiếm · Tộc V3 [T] / V4 [Y]
+                    Đang trang bị Ô [1] Trái/Đấm Tay · [2] Súng · [3] Võ V2 · [4] Kiếm · Tộc V{saveData.raceTier}
                   </div>
                   <div className="font-bold text-white text-sm mt-0.5">
                     {saveData.equippedFruit
                       ? `${FRUITS[saveData.equippedFruit].icon} ${FRUITS[saveData.equippedFruit].name}`
-                      : 'Chưa có Trái'}{' '}
-                    · 🔫 {GUNS[saveData.equippedGun].name}
+                      : '🥊 Đấm Tay Cơ Bản'}{' '}
+                    {saveData.equippedGun ? `· 🔫 ${GUNS[saveData.equippedGun].name}` : ''}
                     {saveData.equippedMelee ? ` · 🥊 ${MELEES[saveData.equippedMelee].name.split(' (')[0]}` : ''}
                     {saveData.equippedSword ? ` · ⚔️ ${SWORDS[saveData.equippedSword].name.split(' (')[0]}` : ''}
-                    {' '}· {RACES[saveData.race].icon} {RACES[saveData.race].name}
+                    {' '}· {RACES[saveData.race].icon} {RACES[saveData.race].name} V{saveData.raceTier}
                     {saveData.v4Unlocked && (
                       <span className="ml-2 text-xs font-extrabold text-amber-300">
                         · 🌟 Tộc V4 ✓
@@ -1254,89 +1447,101 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                 )}
               </div>
 
-              {/* Instant Switch: Owned Devil Fruits (Default: Gomu Gear 5 only) */}
+              {/* Owned Devil Fruits */}
               <div>
                 <div className="text-xs font-bold text-rose-300 mb-2 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-rose-400" />
                   <span>Trái Ác Quỷ Đang Sở Hữu ({switchableFruits.length}) — Trang Bị Ô [1]</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {switchableFruits.map((fr) => {
-                    const active = saveData.equippedFruit === fr.id;
-                    const rarityInfo = RARITY_LABELS[fr.rarity];
-                    return (
-                      <button
-                        key={fr.id}
-                        type="button"
-                        onClick={() => onSelectFruit(fr.id)}
-                        className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-rose-950/60 border-rose-400'
-                            : 'bg-slate-950/75 border-slate-800 hover:bg-slate-800'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs font-bold text-white">
-                          <span className="truncate" style={{ color: fr.color }}>
-                            {fr.icon} {fr.vietnameseName}
-                          </span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span
-                              className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 border"
-                              style={{ color: rarityInfo.color, borderColor: `${rarityInfo.color}55` }}
-                            >
-                              {rarityInfo.label}
+                {switchableFruits.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                    Chưa sở hữu Trái Ác Quỷ nào — hiện dùng <b>🥊 Đấm Tay Cơ Bản</b> (Mastery Lv.{saveData.mastery.basic_combat?.level ?? 1}). Hãy cày Beli quay Gacha hoặc mua tại Cửa Hàng Trái Ác Quỷ!
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {switchableFruits.map((fr) => {
+                      const active = saveData.equippedFruit === fr.id;
+                      const rarityInfo = RARITY_LABELS[fr.rarity];
+                      return (
+                        <button
+                          key={fr.id}
+                          type="button"
+                          onClick={() => onSelectFruit(fr.id)}
+                          className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-rose-950/60 border-rose-400'
+                              : 'bg-slate-950/75 border-slate-800 hover:bg-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold text-white">
+                            <span className="truncate" style={{ color: fr.color }}>
+                              {fr.icon} {fr.vietnameseName}
                             </span>
-                            {active && <Check className="w-4 h-4 text-emerald-400" />}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span
+                                className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 border"
+                                style={{ color: rarityInfo.color, borderColor: `${rarityInfo.color}55` }}
+                              >
+                                {rarityInfo.label}
+                              </span>
+                              {active && <Check className="w-4 h-4 text-emerald-400" />}
+                            </div>
                           </div>
-                        </div>
-                        <div className="text-[11px] text-slate-300 mt-1 line-clamp-2">{fr.description}</div>
-                        <div className="text-[10px] font-num text-amber-300 mt-1">
-                          Mastery Lv.{saveData.mastery[fr.id]?.level ?? 600}
-                          {fr.id === 'gomu'
-                            ? ' · Bấm [V] để tiến hóa Gear 1 → 5'
-                            : fr.id === 'saitama'
-                              ? ' · 8 Kỹ Năng [Z][X][C][V][F][U][N][P]'
-                              : fr.id === 'sahur'
-                                ? ' · ADMIN 9,999,999 Sát Thương'
-                                : ''}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                          <div className="text-[11px] text-slate-300 mt-1 line-clamp-2">{fr.description}</div>
+                          <div className="text-[10px] font-num text-amber-300 mt-1">
+                            Mastery Lv.{saveData.mastery[fr.id]?.level ?? 1}
+                            {fr.id === 'gomu'
+                              ? ' · Bấm [V] để tiến hóa Gear 1 → 5'
+                              : fr.id === 'saitama'
+                                ? ' · 8 Kỹ Năng [Z][X][C][V][F][U][N][P]'
+                                : fr.id === 'sahur'
+                                  ? ' · ADMIN 9,999,999 Sát Thương'
+                                  : ''}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* Instant Switch: Owned Legendary Guns (Default: 3 Legendary Guns) */}
+              {/* Owned Legendary Guns */}
               <div>
                 <div className="text-xs font-bold text-emerald-300 mb-2 flex items-center gap-1.5">
                   <Crosshair className="w-4 h-4 text-emerald-400" />
-                  <span>{ownedGunList.length} Súng Huyền Thoại — Ô [2]</span>
+                  <span>Súng Đang Sở Hữu ({ownedGunList.length}/4) — Ô [2]</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {ownedGunList.map((gun) => {
-                    const active = saveData.equippedGun === gun.id;
-                    return (
-                      <button
-                        key={gun.id}
-                        type="button"
-                        onClick={() => onBuyOrEquipGun(gun.id)}
-                        className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                          active
-                            ? 'bg-emerald-950/60 border-emerald-400'
-                            : 'bg-slate-950/75 border-slate-800 hover:bg-slate-800'
-                        }`}
-                      >
-                        <div className="text-xs font-bold text-white flex items-center justify-between">
-                          <span style={{ color: gun.color }}>{gun.name}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-emerald-400" />}
-                        </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {gun.vietnameseName} · Lv.{saveData.mastery[gun.id]?.level ?? 600}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                {ownedGunList.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                    Chưa sở hữu khẩu súng nào. Gặp <b>Thợ Súng (Gun Dealer)</b> tại Đảo Trung Tâm (từ $25,000 Beli)!
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {ownedGunList.map((gun) => {
+                      const active = saveData.equippedGun === gun.id;
+                      return (
+                        <button
+                          key={gun.id}
+                          type="button"
+                          onClick={() => onBuyOrEquipGun(gun.id)}
+                          className={`p-2.5 rounded-xl border text-left cursor-pointer ${
+                            active
+                              ? 'bg-emerald-950/60 border-emerald-400'
+                              : 'bg-slate-950/75 border-slate-800 hover:bg-slate-800'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-white flex items-center justify-between">
+                            <span style={{ color: gun.color }}>{gun.name}</span>
+                            {active && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                          </div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {gun.vietnameseName} · Lv.{saveData.mastery[gun.id]?.level ?? 1}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Owned Melee V2 Styles (Slot [3]) */}
@@ -1372,7 +1577,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5 truncate">
                           {owned
-                            ? `Mastery Lv.${saveData.mastery[ml.id]?.level ?? 600} · Bấm để trang bị [3]`
+                            ? `Mastery Lv.${saveData.mastery[ml.id]?.level ?? 1} · Bấm để trang bị [3]`
                             : `📍 ${ml.npcName} — ${ml.locationDesc}`}
                         </div>
                       </button>
@@ -1414,7 +1619,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5 truncate">
                           {owned
-                            ? `Mastery Lv.${saveData.mastery[sw.id]?.level ?? 600} · Bấm để trang bị [4]`
+                            ? `Mastery Lv.${saveData.mastery[sw.id]?.level ?? 1} · Bấm để trang bị [4]`
                             : `📍 ${sw.npcName} — ${sw.locationDesc}`}
                         </div>
                       </button>
@@ -1423,11 +1628,11 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                 </div>
               </div>
 
-              {/* Instant Switch: 5 Races V3 & Faction */}
+              {/* Race & Faction */}
               <div>
                 <div className="text-xs font-bold text-cyan-300 mb-2 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-cyan-400" />
-                  <span>Đổi Tự Do 5 Chủng Tộc V3 [T] &amp; Phe</span>
+                  <span>Chủng Tộc (Hiện Tộc V{saveData.raceTier}) &amp; Phe</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 mb-2">
                   {(['pirates', 'marines'] as const).map((fid) => {
@@ -2018,7 +2223,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                             );
                           })}
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() => {
@@ -2028,7 +2233,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                             className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold cursor-pointer"
                           >
                             <Waves className="w-4 h-4" />
-                            <span>Triệu Hồi Khẩn Cấp 3 Sea Beast</span>
+                            <span>Triệu Hồi 3 Sea Beast (+50%)</span>
                           </button>
                           <button
                             type="button"
@@ -2038,7 +2243,17 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                             }}
                             className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-bold cursor-pointer"
                           >
-                            <span>👑 Triệu Hồi Khẩn Cấp Boss Titan (10M HP)</span>
+                            <span>👑 Triệu Hồi Boss Titan (10.5M)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onAdminSummonKraken();
+                              onClose();
+                            }}
+                            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-fuchsia-700 to-purple-700 hover:from-fuchsia-600 hover:to-purple-600 text-white text-xs font-bold cursor-pointer"
+                          >
+                            <span>🐙 Triệu Hồi Kraken (150M HP)</span>
                           </button>
                         </div>
                       </div>
@@ -2065,10 +2280,10 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                   </ul>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="font-bold text-white mb-1">Chiến đấu, Tộc V3/V4 &amp; Bot Arena</div>
+                  <div className="font-bold text-white mb-1">Chiến đấu, Tộc V1→V4 &amp; Bot Arena</div>
                   <ul className="space-y-1">
-                    <li><b>Chuột Trái</b>: Đánh thường (M1) / Bắn Súng</li>
-                    <li><b>1 / 2 / 3 / 4</b>: Đổi Trái [1] / Súng [2] / Võ V2 [3] / Kiếm [4]</li>
+                    <li><b>Chuột Trái</b>: Đấm Tay Cơ Bản [1] / Đánh M1 / Bắn Súng</li>
+                    <li><b>1 / 2 / 3 / 4</b>: Trái·Đấm Tay [1] / Súng [2] / Võ V2 [3] / Kiếm [4]</li>
                     <li><b>Z, X, C, V, F</b>: Tung kỹ năng Trái / Súng / Võ V2 / Kiếm</li>
                     <li><b>G</b>: Bí Ẩn Secret Form — Biến Hình Gear 6 Nika Tối Thượng</li>
                     <li><b>T / Y / H</b>: Tộc V3 [T], Tộc V4 [Y], Player Bot Arena [H]</li>
@@ -2078,9 +2293,9 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                <div className="font-bold text-white mb-1">Gomu Gear 1–6 Nika · Raid 5 Đảo · 6 Võ V2 &amp; 4 Kiếm</div>
+                <div className="font-bold text-white mb-1">Hành Trình Zero-to-Hero · Tộc V1→V4 · Biển Sâu Siêu Hiếm</div>
                 <p>
-                  Mặc định bạn sở hữu <b>Trái Cao Su Gear 1–5 Nika</b> (bấm <b>[V]</b> để tiến hóa) cùng <b>3 Súng Huyền Thoại</b>. Hãy săn <b>Raid 5 Đảo</b> (+5,000 Fragments, +1M Beli), gặp 6 Sư Phụ Võ V2 &amp; 4 Kiếm Sư trên khắp Sea 1 &amp; Sea 4 để mở khóa <b>Godhuman, Sanguine Art, CDK, TTK, Hallow Scythe, Kraken&apos;s Trident</b>!
+                  Bắt đầu ở <b>Lv.1</b> với <b>Đấm Tay Cơ Bản</b> tại Đảo Khởi Đầu, tự cày Beli quay Gacha Trái Ác Quỷ, mua Súng &amp; thu thập <b>3 Hoa Cổ (Đỏ ngày / Xanh đêm / Vàng rớt quái)</b> ở <b>Alchemist Arowe</b> để lên Tộc V2→V3! Ra khơi <b>Biển Sâu (&gt;800m)</b> có <b>5%/phút</b> gặp <b>3 Thủy Quái (+50% HP/Sát Thương)</b> và sau <b>6–10 phút</b> đối đầu <b>Đại Boss Kraken (150M HP)</b>!
                 </p>
               </div>
             </div>
@@ -2092,7 +2307,7 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
               <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/50 flex items-start gap-3">
                 <ShieldAlert className="w-6 h-6 text-red-400 shrink-0 mt-0.5" />
                 <div className="text-sm text-slate-200">
-                  Bạn có chắc chắn muốn xóa toàn bộ dữ liệu hiện tại và khởi tạo lại nhân vật Sea 4 (Lv.1000, $1,000,000 Beli, 3,000 Stat Points, Menu chọn Phe/Tộc) không?
+                  Bạn có chắc chắn muốn xóa toàn bộ dữ liệu hiện tại và khởi tạo lại từ đầu (<b>Lv.1 · $0 Beli · 0 Fragments · Tộc V1 · Đấm Tay Cơ Bản</b>) tại Đảo Khởi Đầu không?
                 </div>
               </div>
               <div className="flex items-center justify-end gap-2">
@@ -2286,24 +2501,12 @@ export const NpcModals: React.FC<NpcModalsProps> = ({
                         reward: '+50,000 Beli & 2x EXP trong 10 phút',
                       },
                       {
-                        code: 'NIKAGEAR5',
-                        reward: 'Kích hoạt ngay Gear 5: Sun God Nika + Full 100% Nộ',
-                      },
-                      {
                         code: 'HAKIWARRIOR',
                         reward: 'Tăng ngay +15 Level & +10,000 Beli',
                       },
                       {
                         code: 'RESETSTATS',
                         reward: 'Hoàn trả toàn bộ điểm chỉ số để cộng lại',
-                      },
-                      {
-                        code: 'UNLOCKALL',
-                        reward: 'Mở khóa Max Lv.3000, Gear 5 Nika (Mastery 600), Full 4 Súng, Laugh Tale & +50,000 Fragments',
-                      },
-                      {
-                        code: 'MONDEPZAI',
-                        reward: 'Code VIP: Max Lv.3000, Gear 5 Nika, Full 4 Súng, Laugh Tale, Haki J+K & +50,000 Fragments',
                       },
                     ] as const
                   ).map((item) => {

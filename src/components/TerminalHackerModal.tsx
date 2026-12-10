@@ -103,7 +103,7 @@ export const TerminalHackerModal: React.FC<TerminalHackerModalProps> = ({
               <div className="p-2.5 bg-red-950/70 border border-red-500 rounded text-xs text-red-200 font-bold space-y-0.5 animate-pulse">
                 <div className="flex items-center gap-1.5 text-red-400">
                   <span>⚠️</span>
-                  <span className="font-black tracking-wide">TƯỜNG LỬA HỆ THỐNG KRAKEN (20 TRIỆU HP)</span>
+                  <span className="font-black tracking-wide">TƯỜNG LỬA HỆ THỐNG KRAKEN (150 TRIỆU HP)</span>
                 </div>
                 <p className="text-[11px] text-red-300/90 font-normal">
                   Đại Boss Kraken miễn nhiễm với lệnh Xóa 99% Máu và Tự Hủy Delete! Chỉ có thể dùng lệnh [2] KHÓA CHIÊU 15s.

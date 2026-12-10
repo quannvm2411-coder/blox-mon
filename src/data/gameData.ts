@@ -798,7 +798,7 @@ export const GUNS: Record<GunId, GunDef> = {
     id: 'acidum_rifle',
     name: 'Acidum Rifle',
     vietnameseName: 'Súng Trường Axit',
-    price: 250000,
+    price: 25000,
     baseDamage: 42,
     fireRate: 0.3,
     projectileSpeed: 96,
@@ -2099,13 +2099,23 @@ export const NPCS: NpcDef[] = [
   },
   {
     id: 'race_central',
-    name: 'Hiền Giả Đổi Tộc V3',
-    role: 'Đổi Tự Do 5 Chủng Tộc V3 & Phe',
+    name: 'Hiền Giả Đổi Tộc V1',
+    role: 'Đổi Chủng Tộc Khởi Đầu & Phe Hải Tặc / Hải Quân',
     type: 'race',
     islandId: 'central',
     x: 24,
     z: 10,
     rotationY: -0.7,
+  },
+  {
+    id: 'race_alchemist_central',
+    name: 'Nhà Khoa Học Tộc · Alchemist Arowe',
+    role: 'Tiến Hóa Tộc V1 → V2 (3 Hoa Cổ) → V3 (Thử Thách)',
+    type: 'race_alchemist',
+    islandId: 'central',
+    x: 24,
+    z: -4,
+    rotationY: -0.9,
   },
   {
     id: 'scientist_central',
@@ -3323,7 +3333,7 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-export const ROLL_GACHA_BASE_COST = 150000;
+export const ROLL_GACHA_BASE_COST = 15000;
 export function getGachaPrice(level: number): number {
   return Math.round(ROLL_GACHA_BASE_COST + level * 150);
 }
@@ -3644,7 +3654,7 @@ export const TEMPLE_PORTAL_CENTRAL = {
 
 export const V4_UNLOCK_BELI = 50_000_000;
 export const V4_UNLOCK_FRAGMENTS = 50_000;
-export const TITAN_BOSS_MAX_HP = 10_000_000;
+export const TITAN_BOSS_MAX_HP = 10_500_000;
 export const TITAN_REWARD_BELI = 2_000_000;
 export const TITAN_REWARD_FRAGMENTS = 10_000;
 
@@ -3715,7 +3725,8 @@ export const V4_RACE_META: Record<
 };
 
 export const KRAKEN_WHIRLPOOL_POS = { x: -245, z: 220 } as const;
-export const KRAKEN_BOSS_MAX_HP = 20_000_000;
+export const SEA_BEAST_MAX_HP = 1_575_000;
+export const KRAKEN_BOSS_MAX_HP = 150_000_000;
 export const KRAKEN_REWARD_BELI = 500_000_000;
 export const KRAKEN_REWARD_FRAGMENTS = 250_000;
 export const KRAKEN_REWARD_LEVELS = 500;

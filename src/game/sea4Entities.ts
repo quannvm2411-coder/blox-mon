@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GunId, RaceId } from '../types/game';
+import { GunId, RaceId, RaceTier } from '../types/game';
 
 export interface RaceV3Rig {
   sharkFin: THREE.Group;
@@ -201,19 +201,22 @@ export function attachRaceV3ToHumanGroup(humanGroup: THREE.Group, rig: RaceV3Rig
 export function syncRaceV3Visibility(
   rig: RaceV3Rig,
   race: RaceId,
+  raceTier: RaceTier,
   activeTimer: number,
   showHuman: boolean,
 ): void {
-  rig.sharkFin.visible = showHuman && race === 'shark';
-  rig.sharkShield.visible = showHuman && race === 'shark' && activeTimer > 0;
-  rig.angelWings.visible = showHuman && race === 'angel';
-  rig.angelAura.visible = showHuman && race === 'angel' && activeTimer > 0;
-  rig.minkEars.visible = showHuman && race === 'mink';
-  rig.minkAura.visible = showHuman && race === 'mink' && activeTimer > 0;
-  rig.ghoulHorns.visible = showHuman && race === 'ghoul';
-  rig.ghoulAura.visible = showHuman && race === 'ghoul' && activeTimer > 0;
-  rig.cyborgArmor.visible = showHuman && race === 'cyborg';
-  rig.cyborgAura.visible = showHuman && race === 'cyborg' && activeTimer > 0;
+  const showV2Body = showHuman && raceTier >= 2;
+  const showV3Aura = showHuman && raceTier >= 3 && activeTimer > 0;
+  rig.sharkFin.visible = showV2Body && race === 'shark';
+  rig.sharkShield.visible = showV3Aura && race === 'shark';
+  rig.angelWings.visible = showV2Body && race === 'angel';
+  rig.angelAura.visible = showV3Aura && race === 'angel';
+  rig.minkEars.visible = showV2Body && race === 'mink';
+  rig.minkAura.visible = showV3Aura && race === 'mink';
+  rig.ghoulHorns.visible = showV2Body && race === 'ghoul';
+  rig.ghoulAura.visible = showV3Aura && race === 'ghoul';
+  rig.cyborgArmor.visible = showV2Body && race === 'cyborg';
+  rig.cyborgAura.visible = showV3Aura && race === 'cyborg';
 }
 
 export function createGunGroup(gunId: GunId): THREE.Group {

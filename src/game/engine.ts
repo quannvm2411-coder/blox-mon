@@ -14,6 +14,7 @@ import {
   GOMU_GEAR_META,
   groundHeightAt,
   GUNS,
+  ISLAND_LIST,
   ISLANDS,
   KRAKEN_BOSS_MAX_HP,
   KRAKEN_WHIRLPOOL_POS,
@@ -27,6 +28,7 @@ import {
   RAID_REWARD_EXP,
   RAID_REWARD_FRAGMENTS,
   SCIENTIST_TP_POS,
+  SEA_BEAST_MAX_HP,
   SWORDS,
   TEMPLE_PORTAL_CENTRAL,
   TEMPLE_POS,
@@ -199,6 +201,8 @@ export interface EngineCallbacks {
   }) => void;
   onBotDefeated?: (botType: PlayerBotType) => void;
   onElectricTrialCompleted?: () => void;
+  onCollectFlower?: (flower: 'red' | 'blue') => void;
+  onCollectChest?: (beliGain: number) => void;
 }
 
 const _v1 = new THREE.Vector3();
@@ -312,7 +316,7 @@ export class BloxSeasEngine {
   private titanArmorBreakTimer = 0;
   private titanSystemLockTimer = 0;
 
-  // Sailor Piece Ultimate Kraken Boss (20,000,000 HP)
+  // Sailor Piece Ultimate Kraken Boss (150,000,000 HP)
   private krakenWhirlpool!: KrakenWhirlpoolVisual;
   private krakenRig!: KrakenBossRig;
   private krakenAttackPool!: KrakenAttackPool;
@@ -331,6 +335,21 @@ export class BloxSeasEngine {
 
   private seaEventActive = false;
   private offshoreTimer = 0;
+  private deepSeaKrakenTimer = 0;
+  private deepSeaKrakenTargetSec = 420 + Math.random() * 180;
+  private inDeepSeaState = false;
+  private worldDayClock = 20;
+  private readonly dayDurationSec = 140;
+  private readonly nightDurationSec = 100;
+  private isNightTimeState = false;
+  private flowerPickups: Array<{ kind: 'red' | 'blue'; pos: THREE.Vector3; group: THREE.Group }> = [];
+  private chestPickups: Array<{
+    pos: THREE.Vector3;
+    group: THREE.Group;
+    lid: THREE.Mesh;
+    respawnTimer: number;
+    beliReward: number;
+  }> = [];
   private seaEventAttackTimer = 0;
   private seaEventAttackPhase = 0;
   private seaBeasts: SeaBeastInstance[] = [];
@@ -381,7 +400,7 @@ export class BloxSeasEngine {
   private terminalHackTarget: TerminalHackTarget | null = null;
 
   // All-Fruits Beast & Elemental State (Dragon, Kitsune, Leopard, Buddha, Dough, Flame, Ice, Light, Rumble)
-  private lastSyncedFruit: FruitId | null = 'gomu';
+  private lastSyncedFruit: FruitId | null = null;
   private activeBeastForm: 'none' | 'kitsune' | 'leopard' | 'dragon' | 'buddha' = 'none';
   private kitsuneTails = 3;
   private kitsuneTailHits = 0;
@@ -1035,7 +1054,7 @@ export class BloxSeasEngine {
     this.forgottenGravity = worldEnv.forgottenGravity;
     this.scene.add(worldEnv.world);
 
-    // Boss Đại Đế Thức Tỉnh (Awakened Titan God — 20x Buddha height = ~217u, 10,000,000 HP)
+    // Boss Đại Đế Thức Tỉnh (Awakened Titan God — 20x Buddha height = ~217u, 10,500,000 HP)
     this.titanBossRig = createTitanGodBoss();
     this.titanBossRig.root.position.copy(this.titanBoss.pos);
     this.scene.add(this.titanBossRig.root);
@@ -1060,6 +1079,90 @@ export class BloxSeasEngine {
       grp.rotation.y = npc.rotationY;
       this.scene.add(grp);
       this.npcMeshes.push({ def: npc, group: grp });
+    }
+
+    // Collectible Mystic Flowers (Red = Daytime on Central/Starter grass, Blue = Nighttime on Jungle)
+    const flowerSpecs: Array<{ kind: 'red' | 'blue'; x: number; z: number; hex: number }> = [
+      { kind: 'red', x: 28, z: -24, hex: 0xef4444 },
+      { kind: 'blue', x: 535, z: -52, hex: 0x38bdf8 },
+    ];
+    for (const fs of flowerSpecs) {
+      const grp = new THREE.Group();
+      const gy = groundHeightAt(fs.x, fs.z);
+      const pos = new THREE.Vector3(fs.x, Math.max(1.2, gy) + 0.15, fs.z);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.12, 1.0, 6),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 }),
+      );
+      stem.position.y = 0.5;
+      const blossomMat = new THREE.MeshStandardMaterial({
+        color: fs.hex,
+        emissive: fs.hex,
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
+      });
+      for (let p = 0; p < 5; p++) {
+        const ang = (p / 5) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 7), blossomMat);
+        petal.scale.set(1.2, 0.45, 0.85);
+        petal.position.set(Math.cos(ang) * 0.36, 1.05, Math.sin(ang) * 0.36);
+        grp.add(petal);
+      }
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.26, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+      );
+      core.position.y = 1.12;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.06, 6, 18),
+        new THREE.MeshBasicMaterial({ color: fs.hex, transparent: true, opacity: 0.72 }),
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 0.25;
+      grp.add(stem, core, halo);
+      grp.position.copy(pos);
+      this.scene.add(grp);
+      this.flowerPickups.push({ kind: fs.kind, pos, group: grp });
+    }
+
+    // 12 Respawning Treasure Chests across islands (for Mink V3 30-Chest quest & early Beli)
+    const chestCoords: Array<[number, number, number]> = [
+      [346, 134, 850],
+      [326, 108, 850],
+      [532, -32, 1600],
+      [508, -56, 1600],
+      [-348, 126, 2600],
+      [-372, 98, 2600],
+      [-28, -28, 4500],
+      [28, 30, 4500],
+      [650, 334, 3800],
+      [-608, -246, 5200],
+      [-546, 434, 6500],
+      [-246, 632, 8500],
+    ];
+    const chestWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+    const chestGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.6,
+      metalness: 0.85,
+      roughness: 0.2,
+    });
+    for (const [cx, cz, beliReward] of chestCoords) {
+      const grp = new THREE.Group();
+      const gy = groundHeightAt(cx, cz);
+      const pos = new THREE.Vector3(cx, Math.max(1.0, gy), cz);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.95, 1.15), chestWoodMat);
+      base.position.y = 0.48;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.22), chestGoldMat);
+      trim.position.y = 0.88;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.65, 8, 1, false, 0, Math.PI), chestGoldMat);
+      lid.rotation.z = Math.PI / 2;
+      lid.position.y = 0.96;
+      grp.add(base, trim, lid);
+      grp.position.copy(pos);
+      this.scene.add(grp);
+      this.chestPickups.push({ pos, group: grp, lid, respawnTimer: 0, beliReward });
     }
 
     // Enemies
@@ -1129,7 +1232,7 @@ export class BloxSeasEngine {
     this.botSystem = new PlayerBotSystem(this.scene, this.vfx, this.nikaVfx);
     this.prevPlayerPos.copy(this.playerPos);
 
-    this.lastSyncedFruit = this.saveData.equippedFruit ?? 'gomu';
+    this.lastSyncedFruit = this.saveData.equippedFruit;
     this.syncEquippedVisuals();
 
     // Floating Light Motes (single Points draw call, zero per-frame allocation)
@@ -1210,7 +1313,7 @@ export class BloxSeasEngine {
       this.energy = Math.min(this.maxEnergy, this.energy + 20);
     }
 
-    const nextFruit = data.equippedFruit ?? 'gomu';
+    const nextFruit = data.equippedFruit;
     if (nextFruit !== this.lastSyncedFruit) {
       this.lastSyncedFruit = nextFruit;
       this.resetAllFruitStates();
@@ -1288,7 +1391,13 @@ export class BloxSeasEngine {
           this.cutsceneState.kind === 'g404' ||
           this.cutsceneState.kind === 'g404_hack'));
     const inTemple = this.isInTempleArena();
-    const fogColor = isNikaNight ? 0x16112d : this.seaEventActive ? 0x6b1420 : 0x4b3872;
+    const fogColor = isNikaNight
+      ? 0x16112d
+      : this.seaEventActive || this.krakenBoss.alive
+        ? 0x6b1420
+        : this.isNightTimeState
+          ? 0x1e1b4b
+          : 0x4b3872;
     if (quality === 'low') {
       pixelRatio = 1;
       this.scene.fog = new THREE.FogExp2(fogColor, inTemple ? 0.00095 : 0.00145);
@@ -1671,7 +1780,7 @@ export class BloxSeasEngine {
       this.saveData.equippedSword,
       this.activeBeastForm !== 'none',
     );
-    syncRaceV3Visibility(rig.raceRig, this.saveData.race, this.raceActiveRemaining, true);
+    syncRaceV3Visibility(rig.raceRig, this.saveData.race, this.saveData.raceTier, this.raceActiveRemaining, true);
   }
 
   public summonPlayerBot(type: PlayerBotType, mode: PlayerBotMode): void {
@@ -1770,7 +1879,7 @@ export class BloxSeasEngine {
     this.startGomuCutscene('g6');
   }
 
-  public summonKrakenBoss(teleportNearby = true): void {
+  public summonKrakenBoss(teleportNearby = true, spawnNearPlayer = false): void {
     this.krakenBoss.alive = true;
     this.krakenBoss.hp = KRAKEN_BOSS_MAX_HP;
     this.krakenBoss.maxHp = KRAKEN_BOSS_MAX_HP;
@@ -1778,7 +1887,16 @@ export class BloxSeasEngine {
     this.krakenBoss.systemLockTimer = 0;
     this.krakenBoss.attackTimer = 2.5;
     this.krakenBoss.attackPhase = 0;
-    this.krakenBoss.pos.set(KRAKEN_WHIRLPOOL_POS.x, -4, KRAKEN_WHIRLPOOL_POS.z);
+    if (spawnNearPlayer) {
+      const fwdX = Math.sin(this.playerYaw);
+      const fwdZ = Math.cos(this.playerYaw);
+      this.krakenBoss.pos.set(this.playerPos.x + fwdX * 95, -4, this.playerPos.z + fwdZ * 95);
+    } else {
+      this.krakenBoss.pos.set(KRAKEN_WHIRLPOOL_POS.x, -4, KRAKEN_WHIRLPOOL_POS.z);
+    }
+    this.skyUniforms.uCrimsonMix.value = 1;
+    this.scene.background = new THREE.Color(0x450a0a);
+    this.scene.fog = new THREE.FogExp2(0x7f1d1d, 0.0028);
     if (this.krakenRig) {
       this.krakenRig.root.visible = true;
       this.krakenRig.root.position.copy(this.krakenBoss.pos);
@@ -1790,7 +1908,7 @@ export class BloxSeasEngine {
         this.raidState.active = false;
       }
       this.isInBoat = false;
-      this.playerPos.set(KRAKEN_WHIRLPOOL_POS.x, 4.5, KRAKEN_WHIRLPOOL_POS.z - 88);
+      this.playerPos.set(this.krakenBoss.pos.x, 4.5, this.krakenBoss.pos.z - 88);
       this.playerVel.set(0, 0, 0);
       this.playerYaw = 0;
       this.skyJumpsLeft = this.maxSkyJumps;
@@ -1801,7 +1919,7 @@ export class BloxSeasEngine {
     this.vfx.spawnRingWave(this.krakenBoss.pos.clone().setY(0.5), 0x00f0ff, 5, 78, 1.0);
     this.emitHudState();
     this.callbacks.onToast(
-      '🐙 ĐẠI BOSS TỐI THƯỢNG KRAKEN (20 TRIỆU HP) ĐÃ TRỒI LÊN TỪ XOÁY NƯỚC SAILOR PIECE!',
+      '🐙 THẢM HỌA BIỂN SÂU: ĐẠI BOSS KRAKEN (150 TRIỆU HP) ĐÃ TRỒI LÊN TỪ ĐÁY ĐẠI DƯƠNG!',
       'warn',
     );
   }
@@ -2163,6 +2281,13 @@ export class BloxSeasEngine {
 
   public triggerRaceSkill(): void {
     if (this.modalOpen || this.isInBoat) return;
+    if (this.saveData.raceTier < 3) {
+      this.callbacks.onToast(
+        `Chưa mở khóa kỹ năng [T] (hiện Tộc V${this.saveData.raceTier})! Hãy gặp Nhà Khoa Học Tộc · Alchemist Arowe ở Đảo Trung Tâm để tiến hóa lên V3.`,
+        'warn',
+      );
+      return;
+    }
     if (this.raceCooldown > 0 && !this.isAdminNoCooldown()) {
       this.callbacks.onToast(`Kỹ năng Tộc V3 đang hồi (${this.raceCooldown.toFixed(1)}s)!`, 'warn');
       return;
@@ -2198,9 +2323,9 @@ export class BloxSeasEngine {
 
   public triggerRaceV4Awakening(): void {
     if (this.modalOpen || this.isInBoat) return;
-    if (!this.saveData.v4Unlocked) {
+    if (!this.saveData.v4Unlocked || this.saveData.raceTier < 4) {
       this.callbacks.onToast(
-        'Chưa mở khóa Tộc V4! Hãy đến Đỉnh Đền Cổ Thần gặp Đại Pháp Sư Cổ Đại.',
+        'Chưa mở khóa Tộc V4! Cần Tộc V3 + Lv.2500 + Bánh Răng Cổ Đại và gặp Đại Pháp Sư Cổ Đại tại Đền Cổ Thần.',
         'warn',
       );
       return;
@@ -2276,7 +2401,7 @@ export class BloxSeasEngine {
     soundFX.playDash();
     this.emitHudState();
     this.callbacks.onToast(
-      '🏛️ Đã dịch chuyển lên ĐỈNH ĐỀN CỔ THẦN! Gặp Đại Pháp Sư Cổ Đại [E] hoặc khiêu chiến Boss Đại Đế (10M HP)!',
+      '🏛️ Đã dịch chuyển lên ĐỈNH ĐỀN CỔ THẦN! Gặp Đại Pháp Sư Cổ Đại [E] hoặc khiêu chiến Boss Đại Đế (10.5M HP)!',
       'info',
     );
   }
@@ -2326,7 +2451,7 @@ export class BloxSeasEngine {
     this.cameraShake = Math.max(this.cameraShake, 0.75);
     this.emitHudState();
     this.callbacks.onToast(
-      '👑 TRIỆU HỒI KHẨN CẤP: BOSS ĐẠI ĐẾ THỨC TỈNH (10,000,000 HP) TẠI ĐỀN CỔ THẦN!',
+      '👑 TRIỆU HỒI KHẨN CẤP: BOSS ĐẠI ĐẾ THỨC TỈNH (10,500,000 HP) TẠI ĐỀN CỔ THẦN!',
       'success',
     );
   }
@@ -2392,8 +2517,8 @@ export class BloxSeasEngine {
       this.seaBeasts.push({
         id: `seabeast_${idx}`,
         name: label,
-        hp: 1000000,
-        maxHp: 1000000,
+        hp: SEA_BEAST_MAX_HP,
+        maxHp: SEA_BEAST_MAX_HP,
         alive: true,
         pos,
         yaw,
@@ -2404,7 +2529,7 @@ export class BloxSeasEngine {
     });
 
     this.callbacks.onToast(
-      'CẢNH BÁO ĐỎ: 3 THỦY QUÁI KHỔNG LỒ (3,000,000 HP) XUẤT HIỆN! Hạ gục để mở phong ấn Laugh Tale!',
+      'CẢNH BÁO ĐỎ: 3 THỦY QUÁI BIỂN SÂU (+50% MÁU & SÁT THƯƠNG — 4,725,000 HP) XUẤT HIỆN!',
       'warn',
     );
     this.emitHudState();
@@ -2770,7 +2895,12 @@ export class BloxSeasEngine {
 
     // Slot 2: GUN M1
     if (this.hotbarSlot === 2) {
-      const gun = GUNS[this.saveData.equippedGun];
+      const gunId = this.saveData.equippedGun;
+      if (!gunId) {
+        this.callbacks.onToast('Bạn chưa sở hữu Súng nào! Hãy kiếm Beli mua súng tại Thợ Súng (Đảo Trung Tâm).', 'warn');
+        return;
+      }
+      const gun = GUNS[gunId];
       this.m1Cooldown = gun.fireRate;
       this.attackSwingTimer = 0.2;
       const dmg =
@@ -2944,7 +3074,41 @@ export class BloxSeasEngine {
       return;
     }
 
-    const equippedFruit = this.saveData.equippedFruit ?? 'gomu';
+    const equippedFruit = this.saveData.equippedFruit;
+    if (!equippedFruit) {
+      // Slot 1 (Zero-to-Hero): Basic Combat (Đấm Tay Cơ Bản)
+      this.comboStep = this.m1ComboResetTimer > 0 ? (this.comboStep + 1) % 4 : 0;
+      this.m1ComboResetTimer = 1.45;
+      const isFinisher = this.comboStep === 3;
+      const isKick = this.comboStep === 2;
+      this.m1Cooldown = isFinisher ? 0.38 : 0.26;
+      this.attackSwingTimer = isFinisher ? 0.28 : 0.2;
+      const dmg =
+        (16 + this.saveData.stats.melee * 2.4 + this.saveData.level * 1.15 + masteryLv * 0.8) *
+        (isFinisher ? 1.45 : isKick ? 1.2 : 1.0) *
+        hakiMult *
+        dealMult;
+      const aimDir = this.getAimDirection(forward);
+      const hitCenter = this.playerPos
+        .clone()
+        .add(new THREE.Vector3(0, 1.4, 0))
+        .addScaledVector(aimDir, 3.1);
+      soundFX.playRubberSnap(isFinisher ? 0.92 : 1.18);
+      this.vfx.spawnRingWave(hitCenter, this.busoActive ? 0x9333ea : 0xf8fafc, 0.45, isFinisher ? 5.6 : 3.8, 0.24);
+      this.vfx.spawnDustParticles(hitCenter, isFinisher ? 6 : 3, [0xf8fafc, 0xe2e8f0], 4.2);
+      this.applyMeleeAreaDamage(
+        hitCenter,
+        isFinisher ? 5.8 : 4.3,
+        dmg,
+        'Đấm Tay Cơ Bản',
+        isFinisher ? 13 : 5,
+        'basic_combat',
+        0,
+        isFinisher ? 5 : 0,
+        true,
+      );
+      return;
+    }
     if (equippedFruit !== 'gomu') {
       this.executeOtherFruitM1(equippedFruit, masteryLv, hakiMult, dealMult, forward);
       return;
@@ -3254,8 +3418,9 @@ export class BloxSeasEngine {
     const masteryLv = this.saveData.mastery[masteryKey]?.level ?? 1;
 
     let skillDef = null;
-    const equippedFruit = this.saveData.equippedFruit ?? 'gomu';
+    const equippedFruit = this.saveData.equippedFruit;
     if (this.hotbarSlot === 2) {
+      if (!this.saveData.equippedGun) return;
       const gun = GUNS[this.saveData.equippedGun];
       skillDef = gun.skills.find((s) => s.key === key) ?? null;
     } else if (this.hotbarSlot === 3) {
@@ -3265,6 +3430,10 @@ export class BloxSeasEngine {
       if (!this.saveData.equippedSword) return;
       skillDef = SWORDS[this.saveData.equippedSword].skills.find((s) => s.key === key) ?? null;
     } else if (this.hotbarSlot === 1) {
+      if (!equippedFruit) {
+        this.callbacks.onToast('Đấm Tay Cơ Bản không có chiêu thức! Hãy kiếm Beli quay Trái Ác Quỷ tại Đảo Trung Tâm.', 'info');
+        return;
+      }
       if (equippedFruit === 'gomu') {
         const gomuSkills = getGomuSkillsForGear(this.gomuGear);
         skillDef = gomuSkills.find((s) => s.key === key) ?? null;
@@ -3302,6 +3471,7 @@ export class BloxSeasEngine {
 
     // Slot 2: GUN SKILLS
     if (this.hotbarSlot === 2) {
+      if (!this.saveData.equippedGun) return;
       const gun = GUNS[this.saveData.equippedGun];
       const base =
         (gun.baseDamage + this.saveData.stats.gun * 3.1 + masteryLv * 1.0) *
@@ -3783,7 +3953,7 @@ export class BloxSeasEngine {
     // Slot 1: FRUIT SKILLS (Gomu Gear 1-5 OR 9 Restored Devil Fruits)
     if (equippedFruit === 'gomu') {
       this.executeGomuSkill(key, skillDef.name, skillDef.damageMultiplier, masteryLv);
-    } else {
+    } else if (equippedFruit) {
       this.executeOtherFruitSkill(equippedFruit, key, skillDef.name, skillDef.damageMultiplier, masteryLv);
     }
   }
@@ -5663,7 +5833,7 @@ export class BloxSeasEngine {
 
   private getActiveMasteryKey(): MasteryKey {
     if (this.hotbarSlot === 2) {
-      return this.saveData.equippedGun;
+      return this.saveData.equippedGun ?? 'basic_combat';
     }
     if (this.hotbarSlot === 3 && this.saveData.equippedMelee) {
       return this.saveData.equippedMelee;
@@ -5671,7 +5841,7 @@ export class BloxSeasEngine {
     if (this.hotbarSlot === 4 && this.saveData.equippedSword) {
       return this.saveData.equippedSword;
     }
-    return this.saveData.equippedFruit ?? 'gomu';
+    return this.saveData.equippedFruit ?? 'basic_combat';
   }
 
   private applyMeleeAreaDamage(
@@ -5808,11 +5978,16 @@ export class BloxSeasEngine {
 
     if (this.krakenBoss.hp <= 0) {
       this.krakenBoss.alive = false;
-      this.krakenBoss.respawnTimer = 60.0;
+      this.krakenBoss.respawnTimer = 0;
       if (this.krakenRig) {
         this.krakenRig.root.visible = false;
       }
       this.krakenAttackPool.reset();
+      if (!this.seaEventActive) {
+        this.skyUniforms.uCrimsonMix.value = 0;
+        this.scene.background = new THREE.Color(0x3a2a5d);
+        this.applySettings(this.settings);
+      }
       this.vfx.spawnSphereBurst(this.krakenBoss.pos.clone().add(new THREE.Vector3(0, 85, 0)), 0xec4899, 12.0, 95, 1.4);
       this.vfx.spawnRingWave(this.krakenBoss.pos, 0x00f0ff, 8.0, 110, 1.3);
       soundFX.playKrakenRoar();
@@ -6006,7 +6181,7 @@ export class BloxSeasEngine {
       enemy.kneelTimer = Math.max(enemy.kneelTimer, this.pendingKneelSec);
     }
 
-    if (isM1 && this.saveData.race === 'ghoul' && this.v4ActiveRemaining <= 0) {
+    if (isM1 && this.saveData.race === 'ghoul' && this.saveData.raceTier >= 2 && this.v4ActiveRemaining <= 0) {
       this.hp = Math.min(this.maxHp, this.hp + finalDmg * 0.15);
     } else if (masteryKey === 'soul_guitar') {
       this.hp = Math.min(this.maxHp, this.hp + finalDmg * 0.08);
@@ -6170,8 +6345,8 @@ export class BloxSeasEngine {
 
     this.hp -= dmg;
 
-    // Cyborg V4 converts 30% incoming damage to Energy (base Cyborg V3 converts 20%)
-    if (this.saveData.race === 'cyborg') {
+    // Cyborg V4 converts 30% incoming damage to Energy (base Cyborg V2+ converts 20%)
+    if (this.saveData.race === 'cyborg' && this.saveData.raceTier >= 2) {
       const ratio = this.v4ActiveRemaining > 0 ? 0.3 : 0.2;
       this.energy = Math.min(this.maxEnergy, this.energy + amount * ratio);
     }
@@ -6264,8 +6439,53 @@ export class BloxSeasEngine {
     this.waterUniforms.uTime.value += dt;
     const tWorld = this.waterUniforms.uTime.value;
 
-    // Smooth Sky Night Mix & Lighting for Gear 5, Gear 6 & Gear 404 Nika
+    // Natural Day/Night Cycle (140s Day / 100s Night) + Gear 5/6/404 Dark Sky Override
+    this.worldDayClock = (this.worldDayClock + dt) % (this.dayDurationSec + this.nightDurationSec);
+    const naturalNight = this.worldDayClock >= this.dayDurationSec;
+    this.isNightTimeState = naturalNight;
+
+    // Update Mystic Flowers (Red = Daytime, Blue = Nighttime) & 12 Respawning Treasure Chests
+    for (const fl of this.flowerPickups) {
+      const timeOk = fl.kind === 'red' ? !naturalNight : naturalNight;
+      const alreadyOwned =
+        fl.kind === 'red' ? this.saveData.unlockProgress.redFlower : this.saveData.unlockProgress.blueFlower;
+      const visible = timeOk && this.saveData.raceTier === 1 && !alreadyOwned;
+      fl.group.visible = visible;
+      if (visible) {
+        fl.group.rotation.y += dt * 1.6;
+        fl.group.position.y = fl.pos.y + Math.sin(tWorld * 2.6) * 0.18;
+        if (
+          !this.isInBoat &&
+          Math.hypot(this.playerPos.x - fl.pos.x, this.playerPos.z - fl.pos.z) < 4.5 &&
+          Math.abs(this.playerPos.y - fl.pos.y) < 6
+        ) {
+          this.vfx.spawnRingWave(fl.pos, fl.kind === 'red' ? 0xef4444 : 0x38bdf8, 0.8, 5.5, 0.45);
+          soundFX.playLevelUp();
+          this.callbacks.onCollectFlower?.(fl.kind);
+        }
+      }
+    }
+    for (const ch of this.chestPickups) {
+      if (ch.respawnTimer > 0) {
+        ch.respawnTimer = Math.max(0, ch.respawnTimer - dt);
+        ch.group.visible = ch.respawnTimer <= 0;
+      } else if (
+        !this.isInBoat &&
+        Math.hypot(this.playerPos.x - ch.pos.x, this.playerPos.z - ch.pos.z) < 4.2 &&
+        Math.abs(this.playerPos.y - ch.pos.y) < 6
+      ) {
+        ch.respawnTimer = 45;
+        ch.group.visible = false;
+        this.vfx.spawnRingWave(ch.pos, 0xfacc15, 0.7, 5.0, 0.4);
+        soundFX.playLevelUp();
+        this.emitFloatingText(ch.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), `+${ch.beliReward} Beli`, '#facc15', true);
+        this.callbacks.onCollectChest?.(ch.beliReward);
+      }
+    }
+
+    // Smooth Sky Night Mix & Lighting for Gear 5, Gear 6 & Gear 404 Nika + Natural Night
     const wantNight =
+      naturalNight ||
       this.gomuGear >= 5 ||
       (this.cutsceneState.active &&
         (this.cutsceneState.kind === 'g5' ||
@@ -6276,7 +6496,7 @@ export class BloxSeasEngine {
     this.skyUniforms.uNightMix.value = THREE.MathUtils.damp(
       this.skyUniforms.uNightMix.value,
       wantNight ? 1 : 0,
-      4.5,
+      2.2,
       dt,
     );
     const nMix = this.skyUniforms.uNightMix.value;
@@ -6608,7 +6828,7 @@ export class BloxSeasEngine {
       this.hp = this.maxHp;
       this.energy = this.maxEnergy;
     } else {
-      const hpRegenRate = this.saveData.race === 'angel' ? 4.4 : 2.2;
+      const hpRegenRate = this.saveData.race === 'angel' && this.saveData.raceTier >= 2 ? 4.4 : 2.2;
       this.hp = Math.min(this.maxHp, this.hp + dt * hpRegenRate);
       this.energy = Math.min(this.maxEnergy, this.energy + dt * 8.5);
     }
@@ -6795,14 +7015,6 @@ export class BloxSeasEngine {
       this.krakenWhirlpool.innerVortex.rotation.z -= dt * 2.2;
       this.krakenWhirlpool.runeRing.rotation.z += dt * 0.9;
       this.krakenWhirlpool.pillar.rotation.y += dt * 1.8;
-      if (
-        !this.krakenBoss.alive &&
-        !this.raidState.active &&
-        this.playerPos.y < 22 &&
-        Math.hypot(this.playerPos.x - KRAKEN_WHIRLPOOL_POS.x, this.playerPos.z - KRAKEN_WHIRLPOOL_POS.z) < 28
-      ) {
-        this.summonKrakenBoss();
-      }
     }
 
     this.rubberTerrain.update(dt, tWorld);
@@ -8394,16 +8606,44 @@ export class BloxSeasEngine {
   }
 
   private updateSeaBeastEvent(dt: number, tWorld: number): void {
+    let minIslandDist = Infinity;
+    for (const isl of ISLAND_LIST) {
+      const d = Math.hypot(this.playerPos.x - isl.centerX, this.playerPos.z - isl.centerZ);
+      if (d < minIslandDist) minIslandDist = d;
+    }
+    const groundAtPlayer = groundHeightAt(this.playerPos.x, this.playerPos.z);
+    const inDeepSea =
+      minIslandDist > 800 &&
+      groundAtPlayer < 0.25 &&
+      !this.raidState.active &&
+      !this.isInTempleArena();
+    this.inDeepSeaState = inDeepSea;
+
     if (!this.seaEventActive && !this.raidState.active) {
-      const distCenter = Math.hypot(this.playerPos.x, this.playerPos.z);
-      const groundAtPlayer = groundHeightAt(this.playerPos.x, this.playerPos.z);
-      if (distCenter > 800 && groundAtPlayer < 0.25) {
+      if (inDeepSea) {
         this.offshoreTimer += dt;
-        if (this.offshoreTimer >= 25) {
-          this.startSeaBeastEvent(false);
+        if (this.offshoreTimer >= 60) {
+          this.offshoreTimer = 0;
+          if (Math.random() < 0.05) {
+            this.startSeaBeastEvent(false);
+          } else {
+            this.callbacks.onToast(
+              '🌊 Biển sâu vẫn tĩnh lặng... (Tỷ lệ triệu hồi 3 Thủy Quái: 5% mỗi phút)',
+              'info',
+            );
+          }
+        }
+        if (!this.krakenBoss.alive) {
+          this.deepSeaKrakenTimer += dt;
+          if (this.deepSeaKrakenTimer >= this.deepSeaKrakenTargetSec) {
+            this.deepSeaKrakenTimer = 0;
+            this.deepSeaKrakenTargetSec = 360 + Math.random() * 240;
+            this.summonKrakenBoss(false, true);
+          }
         }
       } else {
-        this.offshoreTimer = Math.max(0, this.offshoreTimer - dt * 2);
+        this.offshoreTimer = 0;
+        this.deepSeaKrakenTimer = 0;
       }
     } else if (this.seaEventActive) {
       const aliveBeasts = this.seaBeasts.filter((b) => b.alive);
@@ -8433,7 +8673,7 @@ export class BloxSeasEngine {
             this.vfx.spawnRingWave(tgt, 0x06b6d4, 1.5, 11, 0.5);
             const distPlayer = Math.hypot(this.playerPos.x - tgt.x, this.playerPos.z - tgt.z);
             if (distPlayer <= 7.5 && !this.isInBoat) {
-              this.damagePlayer(145, orig);
+              this.damagePlayer(218, orig);
             }
           }
           this.pendingWaterLasers.splice(i, 1);
@@ -8450,7 +8690,7 @@ export class BloxSeasEngine {
           const distP = Math.hypot(this.playerPos.x - tor.pos.x, this.playerPos.z - tor.pos.z);
           if (distP <= 6.2) {
             if (!this.isInBoat) {
-              this.damagePlayer(75, tor.pos);
+              this.damagePlayer(113, tor.pos);
               this.playerVel.y = Math.max(this.playerVel.y, 12);
             } else {
               this.boatSpeed *= 0.6;
@@ -8462,7 +8702,7 @@ export class BloxSeasEngine {
 
       this.seaEventAttackTimer -= dt;
       if (this.seaEventAttackTimer <= 0 && aliveBeasts.length > 0) {
-        this.seaEventAttackTimer = 3.2;
+        this.seaEventAttackTimer = 2.13;
         const phase = this.seaEventAttackPhase % 3;
         this.seaEventAttackPhase++;
 
@@ -8475,7 +8715,7 @@ export class BloxSeasEngine {
             if (d < 46 && !this.isInBoat) {
               const away = this.playerPos.clone().sub(sb.pos).setY(0).normalize();
               this.playerVel.addScaledVector(away, 26);
-              this.damagePlayer(85, sb.pos);
+              this.damagePlayer(128, sb.pos);
             }
           }
         } else if (phase === 1) {
@@ -8687,10 +8927,6 @@ export class BloxSeasEngine {
   private updateKrakenBoss(dt: number, tWorld: number): void {
     if (!this.krakenRig) return;
     if (!this.krakenBoss.alive) {
-      this.krakenBoss.respawnTimer -= dt;
-      if (this.krakenBoss.respawnTimer <= 0) {
-        this.summonKrakenBoss(false);
-      }
       return;
     }
 
@@ -9210,11 +9446,11 @@ export class BloxSeasEngine {
     const factionSpdMult = this.saveData.faction === 'marines' ? 1.1 : 1.0;
     const groundAtPlayer = this.getGroundY(this.playerPos.x, this.playerPos.z);
     const raceSpdMult =
-      this.saveData.race === 'mink'
+      this.saveData.raceTier >= 2 && this.saveData.race === 'mink'
         ? this.raceActiveRemaining > 0
           ? 2.5
           : 1.5
-        : this.saveData.race === 'shark' && groundAtPlayer < 0.25
+        : this.saveData.raceTier >= 2 && this.saveData.race === 'shark' && groundAtPlayer < 0.25
           ? 1.2
           : 1.0;
 
@@ -9293,7 +9529,7 @@ export class BloxSeasEngine {
 
     const groundY = this.getGroundY(this.playerPos.x, this.playerPos.z);
     const canWaterWalk =
-      this.saveData.race === 'shark' ||
+      (this.saveData.race === 'shark' && this.saveData.raceTier >= 2) ||
       this.saveData.equippedFruit === 'sahur' ||
       (this.saveData.equippedFruit === 'gomu' && this.gomuGear >= 5) ||
       this.saveData.equippedFruit === 'ice' ||
@@ -10079,7 +10315,7 @@ export class BloxSeasEngine {
         this.playerPos.y < 14 &&
         Math.hypot(this.playerPos.x - TEMPLE_PORTAL_CENTRAL.x, this.playerPos.z - TEMPLE_PORTAL_CENTRAL.z) < 7.5
       ) {
-        nearbyPortalPrompt = 'Vào Cổng Đỉnh Đền Cổ Thần (Boss 10M HP · V4)';
+        nearbyPortalPrompt = 'Vào Cổng Đỉnh Đền Cổ Thần (Boss 10.5M HP · V4)';
       } else if (
         inTemple &&
         Math.hypot(this.playerPos.x - TEMPLE_POS.x, this.playerPos.z - TEMPLE_POS.returnPortalZ) < 7.5
@@ -10134,12 +10370,13 @@ export class BloxSeasEngine {
       maxKenDodges: this.maxKenDodges,
       kenRechargeProgress: this.kenDodges < this.maxKenDodges ? this.kenRechargeTimer / 5.5 : 1,
       dashCooldown: this.dashCooldown,
-      dashMaxCooldown: this.saveData.race === 'mink' ? 1.05 : 1.5,
+      dashMaxCooldown: this.saveData.race === 'mink' && this.saveData.raceTier >= 2 ? 1.05 : 1.5,
       skillCooldowns: { ...this.skillCooldowns },
       skillMaxCooldowns: { ...this.skillMaxCooldowns },
       raceCooldown: this.raceCooldown,
       raceMaxCooldown: this.raceMaxCooldown,
       raceActiveRemaining: this.raceActiveRemaining,
+      raceTier: this.saveData.raceTier,
       v4Unlocked: this.saveData.v4Unlocked,
       hasAncientGear: this.saveData.hasAncientGear,
       v4Fury: Math.round(this.v4Fury),
@@ -10168,7 +10405,7 @@ export class BloxSeasEngine {
       krakenBoss:
         this.krakenBoss.alive
           ? {
-              name: 'ĐẠI BOSS KRAKEN THỨC TỈNH (20 TRIỆU MÁU)',
+              name: 'ĐẠI BOSS KRAKEN THỨC TỈNH (150 TRIỆU MÁU)',
               hp: Math.round(this.krakenBoss.hp),
               maxHp: this.krakenBoss.maxHp,
               level: 5000,
@@ -10219,7 +10456,16 @@ export class BloxSeasEngine {
       pvpEnabled: this.saveData.pvpEnabled,
       laughTaleUnlocked: this.saveData.laughTaleUnlocked,
       seaEventActive: this.seaEventActive,
-      seaEventCountdownSec: this.offshoreTimer > 0 ? Math.max(0, Math.ceil(25 - this.offshoreTimer)) : 0,
+      seaEventCountdownSec:
+        this.inDeepSeaState && !this.seaEventActive ? Math.max(0, Math.ceil(60 - this.offshoreTimer)) : 0,
+      inDeepSea: this.inDeepSeaState,
+      isNightTime: this.isNightTimeState,
+      seaCheckRemainingSec:
+        this.inDeepSeaState && !this.seaEventActive ? Math.max(0, Math.ceil(60 - this.offshoreTimer)) : 0,
+      krakenSpawnRemainingSec:
+        this.inDeepSeaState && !this.krakenBoss.alive
+          ? Math.max(0, Math.ceil(this.deepSeaKrakenTargetSec - this.deepSeaKrakenTimer))
+          : 0,
       seaBeasts: this.seaBeasts.map((sb) => ({
         id: sb.id,
         name: sb.name,
@@ -10312,12 +10558,12 @@ export class BloxSeasEngine {
           ? 0
           : isMinkV4
             ? 0.65
-            : this.saveData.race === 'mink'
+            : this.saveData.race === 'mink' && this.saveData.raceTier >= 2
               ? 1.05
               : 1.5;
         this.dashTimer = isMinkV4
           ? 0.36
-          : this.saveData.race === 'mink' && this.raceActiveRemaining > 0
+          : this.saveData.race === 'mink' && this.saveData.raceTier >= 3 && this.raceActiveRemaining > 0
             ? 0.34
             : 0.2;
         if (!this.isAdminGodMode()) {

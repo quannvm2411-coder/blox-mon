@@ -6,6 +6,8 @@ export type Faction = 'pirates' | 'marines';
 
 export type RaceId = 'shark' | 'angel' | 'mink' | 'ghoul' | 'cyborg';
 
+export type RaceTier = 1 | 2 | 3 | 4;
+
 export type FruitId =
   | 'gomu'
   | 'kitsune'
@@ -80,7 +82,8 @@ export type NpcType =
   | 'awakener'
   | 'v4_archmage'
   | 'melee_master'
-  | 'sword_master';
+  | 'sword_master'
+  | 'race_alchemist';
 
 export type RaidType = 'flame' | 'ice' | 'dough';
 
@@ -98,7 +101,7 @@ export interface MasteryProgress {
   maxExp: number;
 }
 
-export type MasteryKey = FruitId | GunId | MeleeId | SwordId;
+export type MasteryKey = FruitId | GunId | MeleeId | SwordId | 'basic_combat';
 
 export interface ActiveQuestState {
   questId: string;
@@ -122,6 +125,12 @@ export interface UnlockProgressData {
   sea1BossesDefeated: string[];
   fireDragonKingKills: number;
   nightMobsKilled: number;
+  redFlower: boolean;
+  blueFlower: boolean;
+  yellowFlower: boolean;
+  chestsCollected: number;
+  bossesKilled: number;
+  raidsCompleted: number;
 }
 
 export interface SaveData {
@@ -133,13 +142,14 @@ export interface SaveData {
   honor: number;
   faction: Faction;
   race: RaceId;
+  raceTier: RaceTier;
   pvpEnabled: boolean;
   chosenStart: boolean;
   laughTaleUnlocked: boolean;
   statPoints: number;
   stats: PlayerStats;
   equippedFruit: FruitId | null;
-  equippedGun: GunId;
+  equippedGun: GunId | null;
   ownedGuns: GunId[];
   equippedMelee: MeleeId | null;
   ownedMelees: MeleeId[];
@@ -375,6 +385,7 @@ export interface GameHudState {
   raceCooldown: number;
   raceMaxCooldown: number;
   raceActiveRemaining: number;
+  raceTier: RaceTier;
   v4Unlocked: boolean;
   hasAncientGear: boolean;
   v4Fury: number;
@@ -429,6 +440,10 @@ export interface GameHudState {
   laughTaleUnlocked: boolean;
   seaEventActive: boolean;
   seaEventCountdownSec: number;
+  inDeepSea: boolean;
+  isNightTime: boolean;
+  seaCheckRemainingSec: number;
+  krakenSpawnRemainingSec: number;
   seaBeasts: SeaBeastHudItem[];
   raid: RaidHudState | null;
   shiftLock: boolean;

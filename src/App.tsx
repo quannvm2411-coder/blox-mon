@@ -9,11 +9,9 @@ import {
   expForNextLevel,
   expForNextMastery,
   FACTIONS,
-  FRUIT_LIST,
   FRUITS,
   generateDealerStock,
   getNearestIsland,
-  GUN_LIST,
   GUNS,
   ISLANDS,
   KRAKEN_REWARD_BELI,
@@ -22,7 +20,6 @@ import {
   MAX_MASTERY_LEVEL,
   MAX_PLAYER_LEVEL,
   MAX_STAT_VALUE,
-  MELEE_LIST,
   MELEES,
   NPCS,
   QUESTS,
@@ -33,7 +30,6 @@ import {
   RAID_REWARD_FRAGMENTS,
   rollGachaFruit,
   SEA1_BOSS_IDS,
-  SWORD_LIST,
   SWORDS,
   TITAN_REWARD_BELI,
   TITAN_REWARD_FRAGMENTS,
@@ -77,10 +73,10 @@ import {
 
 function buildInitialHud(save: SaveData): GameHudState {
   return {
-    hp: 100,
-    maxHp: 100,
-    energy: 100,
-    maxEnergy: 100,
+    hp: 120,
+    maxHp: 120,
+    energy: 120,
+    maxEnergy: 120,
     busoActive: false,
     kenActive: false,
     kenDodges: 3,
@@ -91,6 +87,7 @@ function buildInitialHud(save: SaveData): GameHudState {
     raceCooldown: 0,
     raceMaxCooldown: 20,
     raceActiveRemaining: 0,
+    raceTier: save.raceTier,
     v4Unlocked: save.v4Unlocked,
     hasAncientGear: save.hasAncientGear,
     v4Fury: 0,
@@ -117,11 +114,11 @@ function buildInitialHud(save: SaveData): GameHudState {
     gomuGear: 1,
     gomuFury: 0,
     gomuMaxFury: 100,
-    beastFormLabel: null,
-    kitsuneTails: 3,
     gomuCutsceneLabel: null,
     gomuCutsceneSub: null,
     gomuCutsceneProgress: 0,
+    beastFormLabel: null,
+    kitsuneTails: 3,
     saitamaSeriousMode: false,
     sahurAwakened: false,
     adminGodMode: save.adminUnlocked && save.adminGodMode,
@@ -135,14 +132,18 @@ function buildInitialHud(save: SaveData): GameHudState {
     laughTaleUnlocked: save.laughTaleUnlocked,
     seaEventActive: false,
     seaEventCountdownSec: 0,
+    inDeepSea: false,
+    isNightTime: false,
+    seaCheckRemainingSec: 0,
+    krakenSpawnRemainingSec: 0,
     seaBeasts: [],
     raid: null,
     shiftLock: false,
     nearbyNpc: null,
     nearbyBoatAction: null,
-    currentIslandName: 'Đảo Trung Tâm',
-    playerX: 0,
-    playerZ: 34,
+    currentIslandName: 'Đảo Khởi Đầu (Lv.1-15)',
+    playerX: ISLANDS.starter.spawnX,
+    playerZ: ISLANDS.starter.spawnZ,
     playerYaw: 0,
     boatX: null,
     boatZ: null,
@@ -375,6 +376,10 @@ export function App() {
           beli: prev.beli + RAID_REWARD_BELI,
           fragments: prev.fragments + RAID_REWARD_FRAGMENTS,
           unlockedAwakenings: unlocked,
+          unlockProgress: {
+            ...prev.unlockProgress,
+            raidsCompleted: prev.unlockProgress.raidsCompleted + 1,
+          },
         };
       });
       soundFX.playLevelUp();
@@ -463,8 +468,8 @@ export function App() {
     soundFX.playLevelUp();
     showToast(
       droppedTrident
-        ? "🔱 RỚT TRỰC TIẾP (20%): ĐINH BA THẦN BIỂN KRAKEN + 1 Tim Quái Vật Biển! +500M Beli · +250k ƒ · +500 CẤP!"
-        : '👑 HẠ GỤC KRAKEN (20M HP)! +1 Tim Quái Vật Biển · +500,000,000 Beli · +250,000 ƒ · +500 CẤP · KRAKEN SLAYER!',
+        ? '🔱 RỚT TRỰC TIẾP (20%): ĐINH BA THẦN BIỂN KRAKEN + 1 Tim Quái Vật Biển! +500M Beli · +250k ƒ · +500 CẤP!'
+        : '👑 HẠ GỤC KRAKEN (150M HP)! +1 Tim Quái Vật Biển · +500,000,000 Beli · +250,000 ƒ · +500 CẤP · KRAKEN SLAYER!',
       'success',
     );
   }, [showToast]);
@@ -484,8 +489,9 @@ export function App() {
     setTerminalHackTarget(null);
   }, []);
 
-  const handleSummonKraken = useCallback(() => {
-    engineRef.current?.summonKrakenBoss(true);
+  const handleAdminSummonKraken = useCallback(() => {
+    if (!saveRef.current.adminUnlocked) return;
+    engineRef.current?.summonKrakenBoss(true, false);
   }, []);
 
   // Mount Three.js BloxSeasEngine
@@ -528,6 +534,12 @@ export function App() {
         setModal((prev) => (prev?.kind === 'botArena' ? null : { kind: 'botArena' }));
       },
       onEnemyKillMeta: ({ enemyTypeId, isBoss, wasLowHpKill, isNightKill, isRaidMob }) => {
+        const cur = saveRef.current;
+        const droppedYellow =
+          cur.raceTier === 1 &&
+          !cur.unlockProgress.yellowFlower &&
+          Math.random() < (isBoss ? 1.0 : 0.25);
+
         setSaveData((prev) => {
           const p = prev.unlockProgress;
           const nextBosses =
@@ -545,16 +557,24 @@ export function App() {
               fireDragonKingKills:
                 p.fireDragonKingKills + (enemyTypeId === 'fire_dragon_king' ? 1 : 0),
               thunderGodKills:
-                p.thunderGodKills + (enemyTypeId === 'mech_thunder_god' ? 1 : 0),
+                p.thunderGodKills +
+                (enemyTypeId === 'mech_thunder_god' || enemyTypeId === 'enel_thunder' ? 1 : 0),
+              bossesKilled: p.bossesKilled + (isBoss ? 1 : 0),
               yetiLowHpDefeated:
                 p.yetiLowHpDefeated || (enemyTypeId === 'yeti' && wasLowHpKill),
               viceAdmiralLowHpDefeated:
                 p.viceAdmiralLowHpDefeated || (enemyTypeId === 'vice_admiral' && wasLowHpKill),
               nightMobsKilled: p.nightMobsKilled + (isNightKill ? 1 : 0),
               sea1BossesDefeated: nextBosses,
+              yellowFlower: p.yellowFlower || droppedYellow,
             },
           };
         });
+
+        if (droppedYellow) {
+          soundFX.playLevelUp();
+          showToast('🌼 Nhặt được HOA VÀNG (Yellow Flower) cho nhiệm vụ Tộc V2!', 'success');
+        }
       },
       onBotDefeated: (botType: PlayerBotType) => {
         if (botType === 'dragon') {
@@ -576,6 +596,35 @@ export function App() {
           },
         }));
         soundFX.playLevelUp();
+      },
+      onCollectFlower: (flower) => {
+        setSaveData((prev) => ({
+          ...prev,
+          unlockProgress: {
+            ...prev.unlockProgress,
+            redFlower: flower === 'red' ? true : prev.unlockProgress.redFlower,
+            blueFlower: flower === 'blue' ? true : prev.unlockProgress.blueFlower,
+          },
+        }));
+        soundFX.playLevelUp();
+        showToast(
+          flower === 'red'
+            ? '🌹 Đã hái HOA ĐỎ (Red Flower)! Gặp Alchemist Arowe để tiến hóa Tộc V2.'
+            : '💠 Đã hái HOA XANH (Blue Flower)! Gặp Alchemist Arowe để tiến hóa Tộc V2.',
+          'success',
+        );
+      },
+      onCollectChest: (beliGain) => {
+        setSaveData((prev) => ({
+          ...prev,
+          beli: prev.beli + beliGain,
+          unlockProgress: {
+            ...prev.unlockProgress,
+            chestsCollected: prev.unlockProgress.chestsCollected + 1,
+          },
+        }));
+        soundFX.playLevelUp();
+        showToast(`💰 Mở Rương Kho Báu: +$${beliGain.toLocaleString('vi-VN')} Beli!`, 'success');
       },
     });
 
@@ -653,7 +702,7 @@ export function App() {
     }));
     soundFX.playLevelUp();
     showToast(
-      `Chào mừng đến Sea 4! Phe ${FACTIONS[faction].name} · ${RACES[race].vietnameseName}`,
+      `Chào mừng đến Đảo Khởi Đầu! Phe ${FACTIONS[faction].name} · ${RACES[race].vietnameseName} (Tộc V1)`,
       'success',
     );
   };
@@ -666,7 +715,10 @@ export function App() {
   const handleSelectRace = (race: RaceId) => {
     setSaveData((prev) => ({ ...prev, race }));
     soundFX.playLevelUp();
-    showToast(`Đã đổi sang ${RACES[race].vietnameseName} (Bấm [T] kích hoạt)!`, 'success');
+    showToast(
+      `Đã đổi sang ${RACES[race].vietnameseName} (Tộc V${saveRef.current.raceTier})!`,
+      'success',
+    );
   };
 
   const handleSelectFruit = (fruitId: FruitId) => {
@@ -821,24 +873,6 @@ export function App() {
       return { ok: true, message: 'Nhận thành công +50,000 Beli & 2x EXP trong 10 phút!' };
     }
 
-    if (code === 'NIKAGEAR5') {
-      markRedeemed();
-      setSaveData((prev) => ({
-        ...prev,
-        inventoryFruits: prev.inventoryFruits.includes('gomu')
-          ? prev.inventoryFruits
-          : [...prev.inventoryFruits, 'gomu'],
-        equippedFruit: 'gomu',
-      }));
-      setHotbarSlot(1);
-      window.setTimeout(() => engineRef.current?.activateGear5Full(), 60);
-      soundFX.playLevelUp();
-      return {
-        ok: true,
-        message: 'Đã thức tỉnh Gear 5: Sun God Nika & đầy 100% Nộ!',
-      };
-    }
-
     if (code === 'HAKIWARRIOR') {
       markRedeemed();
       setSaveData((prev) => {
@@ -871,67 +905,6 @@ export function App() {
         };
       });
       return { ok: true, message: 'Đã hoàn trả toàn bộ điểm chỉ số để bạn cộng lại!' };
-    }
-
-    if (code === 'UNLOCKALL' || code === 'ADMIN2026' || code === 'MONDEPZAI') {
-      markRedeemed();
-      setSaveData((prev) => {
-        const allMastery = { ...prev.mastery };
-        const keys: MasteryKey[] = [
-          ...GUN_LIST.map((g) => g.id),
-          ...FRUIT_LIST.map((f) => f.id),
-          ...MELEE_LIST.map((m) => m.id),
-          ...SWORD_LIST.map((s) => s.id),
-        ];
-        for (const k of keys) {
-          allMastery[k] = {
-            level: MAX_MASTERY_LEVEL,
-            exp: 0,
-            maxExp: expForNextMastery(MAX_MASTERY_LEVEL),
-          };
-        }
-
-        const missingFruits = FRUIT_LIST.map((f) => f.id).filter(
-          (id) => !prev.inventoryFruits.includes(id),
-        );
-
-        return {
-          ...prev,
-          level: MAX_PLAYER_LEVEL,
-          exp: 0,
-          beli: Math.max(prev.beli, 2500000),
-          fragments: prev.fragments + 50000,
-          laughTaleUnlocked: true,
-          statPoints: prev.statPoints + 1500,
-          stats: {
-            melee: Math.max(prev.stats.melee, 1500),
-            defense: Math.max(prev.stats.defense, 1500),
-            gun: Math.max(prev.stats.gun, 1500),
-            sword: Math.max(prev.stats.sword, 2000),
-            fruit: Math.max(prev.stats.fruit, 2000),
-          },
-          ownedGuns: GUN_LIST.map((g) => g.id),
-          equippedGun: prev.equippedGun ?? 'soul_guitar',
-          equippedFruit: 'gomu',
-          inventoryFruits: [...prev.inventoryFruits, ...missingFruits],
-          mastery: allMastery,
-          unlockedAwakenings: ['flame', 'ice', 'dough'],
-          awakenedSkills: {
-            ...prev.awakenedSkills,
-            gomu: ['Z', 'X', 'C', 'V', 'F'],
-          },
-        };
-      });
-      window.setTimeout(() => {
-        engineRef.current?.activateGear5Full();
-        engineRef.current?.activateAllHaki();
-      }, 60);
-      soundFX.playLevelUp();
-      return {
-        ok: true,
-        message:
-          'Kích hoạt Code VIP! Max Lv.3000, Gear 5 Sun God Nika + 4 Súng (Mastery 600), Mở khóa Laugh Tale, Haki J+K & +50,000 Fragments!',
-      };
     }
 
     return { ok: false, message: 'Mã quà tặng không hợp lệ hoặc đã hết hạn!' };
@@ -1000,25 +973,6 @@ export function App() {
     engineRef.current?.startRaid(raidType);
   };
 
-  const handleActivateGear5Full = () => {
-    setSaveData((prev) => ({
-      ...prev,
-      equippedFruit: 'gomu',
-      mastery: {
-        ...prev.mastery,
-        gomu: {
-          level: Math.max(prev.mastery.gomu?.level ?? 600, 600),
-          exp: 0,
-          maxExp: expForNextMastery(Math.max(prev.mastery.gomu?.level ?? 600, 600)),
-        },
-      },
-    }));
-    setHotbarSlot(1);
-    window.setTimeout(() => engineRef.current?.activateGear5Full(), 60);
-    soundFX.playLevelUp();
-    showToast('☀️ Đã kích hoạt Gear 5: Sun God Nika + Full 100% Nộ!', 'success');
-  };
-
   const handleOpenAwakener = () => {
     const awakenerNpc = NPCS.find((n) => n.type === 'awakener');
     if (awakenerNpc) {
@@ -1034,14 +988,92 @@ export function App() {
     }
   };
 
+  const handleUpgradeRaceV2 = () => {
+    const s = saveRef.current;
+    const p = s.unlockProgress;
+    if (s.raceTier >= 2) {
+      showToast('Bạn đã đạt Tộc V2 trở lên!', 'info');
+      return;
+    }
+    if (s.level < 850) {
+      showToast('Cần tối thiểu Level 850 để tiến hóa Tộc V2!', 'warn');
+      return;
+    }
+    if (!p.redFlower || !p.blueFlower || !p.yellowFlower) {
+      showToast('Cần thu thập đủ 3 Hoa Cổ (Hoa Đỏ, Hoa Xanh, Hoa Vàng)!', 'warn');
+      return;
+    }
+    if (s.beli < 500_000) {
+      showToast('Thiếu Beli! Cần 500,000 Beli.', 'warn');
+      return;
+    }
+    setSaveData((prev) => ({
+      ...prev,
+      beli: prev.beli - 500_000,
+      raceTier: 2,
+    }));
+    soundFX.playLevelUp();
+    showToast('🧪 TIẾN HÓA TỘC V2 THÀNH CÔNG! Mở khóa Nội Tại & Ngoại Hình Tộc!', 'success');
+  };
+
+  const handleUpgradeRaceV3 = () => {
+    const s = saveRef.current;
+    const p = s.unlockProgress;
+    if (s.raceTier >= 3) {
+      showToast('Bạn đã đạt Tộc V3 trở lên!', 'info');
+      return;
+    }
+    if (s.raceTier < 2) {
+      showToast('Cần tiến hóa lên Tộc V2 trước!', 'warn');
+      return;
+    }
+    if (s.level < 1500) {
+      showToast('Cần tối thiểu Level 1,500 để tiến hóa Tộc V3!', 'warn');
+      return;
+    }
+    const taskMet =
+      s.race === 'shark'
+        ? p.seaBeastsKilled >= 1
+        : s.race === 'angel'
+          ? p.thunderGodKills >= 1 || p.sea1BossesDefeated.includes('enel_thunder')
+          : s.race === 'mink'
+            ? p.chestsCollected >= 30
+            : s.race === 'ghoul'
+              ? p.bossesKilled >= 5
+              : p.raidsCompleted >= 1;
+    if (!taskMet) {
+      showToast('Chưa hoàn thành thử thách đặc biệt của Chủng Tộc!', 'warn');
+      return;
+    }
+    if (s.beli < 2_000_000) {
+      showToast('Thiếu Beli! Cần 2,000,000 Beli.', 'warn');
+      return;
+    }
+    setSaveData((prev) => ({
+      ...prev,
+      beli: prev.beli - 2_000_000,
+      raceTier: 3,
+    }));
+    soundFX.playLevelUp();
+    showToast('⚡ TIẾN HÓA TỘC V3 THÀNH CÔNG! Bấm phím [T] để kích hoạt tuyệt kỹ Tộc!', 'success');
+  };
+
   const handleUnlockV4 = () => {
     if (saveData.v4Unlocked) {
       engineRef.current?.fillAndReadyV4();
       showToast('🌟 Tộc V4 đã mở khóa & nạp đầy 100% Nộ! Bấm phím [Y] để kích hoạt!', 'info');
       return;
     }
+    if (saveData.raceTier < 3) {
+      showToast('Cần đạt Tộc V3 trước khi thức tỉnh Tộc V4!', 'warn');
+      return;
+    }
+    if (saveData.level < 2500) {
+      showToast('Cần đạt tối thiểu Level 2,500 để thức tỉnh Tộc V4!', 'warn');
+      return;
+    }
     if (!saveData.hasAncientGear) {
-      showToast('Cần đánh bại Boss Đại Đế Thức Tỉnh để nhận Mảnh Vỡ Thiên Cổ!', 'warn');
+      showToast('Cần đánh bại Boss Đại Đế Thức Tỉnh (10.5M HP) để nhận Mảnh Vỡ Thiên Cổ!', 'warn');
       return;
     }
     if (saveData.beli < V4_UNLOCK_BELI) {
@@ -1061,6 +1093,7 @@ export function App() {
       fragments: prev.fragments - V4_UNLOCK_FRAGMENTS,
       hasAncientGear: false,
       v4Unlocked: true,
+      raceTier: 4,
     }));
     window.setTimeout(() => engineRef.current?.fillAndReadyV4(), 50);
     soundFX.playLevelUp();
@@ -1087,21 +1120,24 @@ export function App() {
 
   const handleAdminLock = () => {
     saveAdminUnlockedFlag(false);
-    setSaveData((prev) => ({
-      ...prev,
-      adminUnlocked: false,
-      adminGodMode: false,
-      adminNoCooldown: false,
-      sahurUnlocked: false,
-      saitamaUnlocked: false,
-      equippedFruit:
-        prev.equippedFruit === 'sahur' || prev.equippedFruit === 'saitama'
-          ? 'gomu'
-          : prev.equippedFruit,
-      inventoryFruits: prev.inventoryFruits.filter(
+    setSaveData((prev) => {
+      const cleanedFruits = prev.inventoryFruits.filter(
         (id) => id !== 'sahur' && id !== 'saitama',
-      ),
-    }));
+      );
+      return {
+        ...prev,
+        adminUnlocked: false,
+        adminGodMode: false,
+        adminNoCooldown: false,
+        sahurUnlocked: false,
+        saitamaUnlocked: false,
+        equippedFruit:
+          prev.equippedFruit === 'sahur' || prev.equippedFruit === 'saitama'
+            ? (cleanedFruits[0] ?? null)
+            : prev.equippedFruit,
+        inventoryFruits: cleanedFruits,
+      };
+    });
     showToast('🔒 Đã khóa lại Quyền Admin & thu hồi vũ khí lỗi game.', 'info');
   };
 
@@ -1214,6 +1250,7 @@ export function App() {
     setSaveData((prev) => ({
       ...prev,
       race: raceId ?? prev.race,
+      raceTier: 4,
       v4Unlocked: true,
       hasAncientGear: true,
     }));
@@ -1465,7 +1502,6 @@ export function App() {
         onOpenAwakener={handleOpenAwakener}
         onOpenBotArena={() => setModal({ kind: 'botArena' })}
         onTriggerGear6={() => engineRef.current?.triggerGear6Cutscene()}
-        onSummonKraken={handleSummonKraken}
       />
 
       {/* Bottom Hotbar ([1] Fruit, [2] Gun, [T] Race V3, [Y] Race V4), Skill Bar, Haki J+K, Bag (B) & Stats (M) */}
@@ -1493,7 +1529,6 @@ export function App() {
         redeemedCodes={redeemedCodes}
         activeBots={hud.activeBots}
         onChangeSettings={setSettings}
-        onActivateGear5Full={handleActivateGear5Full}
         onResetCharacter={() => {
           engineRef.current?.resetCharacterToSpawn();
           showToast('Đã đưa nhân vật về điểm hồi sinh an toàn!', 'info');
@@ -1528,6 +1563,9 @@ export function App() {
         onAdminUnlockV4All={handleAdminUnlockV4All}
         onAdminSummonSeaEvent={handleAdminSummonSeaEvent}
         onAdminSummonTitanBoss={handleAdminSummonTitanBoss}
+        onAdminSummonKraken={handleAdminSummonKraken}
+        onUpgradeRaceV2={handleUpgradeRaceV2}
+        onUpgradeRaceV3={handleUpgradeRaceV3}
         onSummonBot={(type, mode) => engineRef.current?.summonPlayerBot(type, mode)}
         onRemoveBot={(id) => engineRef.current?.removePlayerBot(id)}
         onClearBots={() => engineRef.current?.clearPlayerBots()}

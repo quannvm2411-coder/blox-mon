@@ -31,20 +31,20 @@ export const StartMenuModal: React.FC<StartMenuModalProps> = ({
                 BLOX SEAS 3D — SEA 4: KỶ NGUYÊN MỚI
               </h1>
               <p className="text-xs text-slate-300">
-                Chọn Phe &amp; Chủng Tộc V3 khởi đầu (có thể đổi miễn phí bất cứ lúc nào trong Balo [B])
+                Khởi đầu <b className="text-amber-300">Hai Bàn Tay Trắng</b> từ Đảo Khởi Đầu Sea 1 · Tộc cấp <b className="text-cyan-300">V1</b>
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-num font-bold">
             <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300">
-              Lv.1000 Khởi Đầu
+              Lv.1 Khởi Đầu (0 EXP)
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">
-              $1,000,000 Beli · ƒ 10,000
+              $0 Beli · ƒ 0 Fragments
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200">
-              10 Trái Ác Quỷ (Gomu Nika G1–5, Kitsune, Dragon, Leopard...) · 4 Súng · 5 Tộc V3 (Mastery 600)
+              Đấm Tay Cơ Bản · Tự Cày Trái / Súng / Võ V2 / Kiếm / Tộc V2→V4
             </span>
           </div>
         </div>
@@ -109,11 +109,11 @@ export const StartMenuModal: React.FC<StartMenuModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Choose Race V3 */}
+          {/* 2. Choose Starting Race V1 */}
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2.5 flex items-center gap-1.5">
               <Sparkles className="w-4 h-4" />
-              <span>2. Chọn Chủng Tộc V3 (Kỹ năng chủ động phím [T])</span>
+              <span>2. Chọn Chủng Tộc Khởi Đầu (Tộc V1 — Tiến hóa lên V2 → V3 → V4 qua Nhiệm Vụ)</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {RACE_LIST.map((race) => {
@@ -162,7 +162,7 @@ export const StartMenuModal: React.FC<StartMenuModalProps> = ({
           <div className="flex items-center gap-2 text-xs text-slate-300">
             <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              Mở khóa sẵn <b className="text-white">3,000 điểm Chỉ Số [M]</b>, <b className="text-white">Space x7 Sky Jump</b>, <b className="text-white">10 Trái Ác Quỷ (giữ nguyên Gomu Gear 1–5 Nika)</b> &amp; <b className="text-white">4 Súng</b>!
+              Xuất phát với <b className="text-white">Đấm Tay Cơ Bản [1]</b> tại Đảo Khởi Đầu · Săn quái Lv.1, gom Beli quay <b className="text-white">Trái Ác Quỷ</b>, tìm <b className="text-white">3 Hoa Cổ</b> lên <b className="text-white">Tộc V2→V4</b>!
             </span>
           </div>
           <button

@@ -40,7 +40,6 @@ interface HudOverlayProps {
   onOpenAwakener: () => void;
   onOpenBotArena: () => void;
   onTriggerGear6: () => void;
-  onSummonKraken: () => void;
 }
 
 export const HudOverlay: React.FC<HudOverlayProps> = ({
@@ -66,7 +65,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onOpenAwakener,
   onOpenBotArena,
   onTriggerGear6,
-  onSummonKraken,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const maxExp = expForNextLevel(saveData.level);
@@ -191,7 +189,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               <span>{saveData.faction === 'pirates' ? 'Hải Tặc' : 'Hải Quân'}</span>
               <span className="text-slate-500">·</span>
               <span className="truncate" style={{ color: raceDef.color }}>
-                {raceDef.icon} {raceDef.name}
+                {raceDef.icon} {raceDef.name} V{hud.raceTier}
               </span>
             </div>
             <button
@@ -212,7 +210,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               {factionDef.currencyLabel}: {repValue.toLocaleString('vi-VN')}
             </span>
             <span className="text-[9.5px] font-semibold text-slate-300">
-              {hud.laughTaleUnlocked ? '🔓 Laugh Tale Mở' : '🔒 Laugh Tale'}
+              {hud.isNightTime ? '🌙 Đêm · Hoa Xanh' : '☀️ Ngày · Hoa Đỏ'}
             </span>
           </div>
         </div>
@@ -284,16 +282,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 className="w-full text-left px-2.5 py-1.5 rounded-md bg-sky-700/85 hover:bg-sky-600 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
               >
                 🎁 Nhập Code
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onSummonKraken();
-                }}
-                className="w-full text-left px-2.5 py-1.5 rounded-md bg-gradient-to-r from-fuchsia-800/90 to-cyan-800/90 hover:from-fuchsia-700 hover:to-cyan-700 border border-fuchsia-400/60 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shadow-[0_0_12px_rgba(217,70,239,0.4)]"
-              >
-                🐙 Triệu Hồi Đại Boss Kraken (20 Triệu HP)
               </button>
             </div>
           )}
@@ -377,7 +365,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Top-Center: Compact Boss & Raid Bars (scaled ~75% flush at top) */}
       <div className="fixed top-1.5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-[min(460px,75vw)] scale-[0.82] origin-top">
-        {/* Sailor Piece Ultimate Boss Kraken HP Bar (20,000,000 HP) */}
+        {/* Sailor Piece Ultimate Boss Kraken HP Bar (150,000,000 HP) */}
         {hud.krakenBoss && (
           <div className="w-full bg-[#050714]/95 border-2 border-fuchsia-500/90 rounded-lg px-3 py-1.5 shadow-[0_0_24px_rgba(217,70,239,0.5)]">
             <div className="flex items-center justify-between gap-2 text-[11px] font-bold mb-1">
@@ -403,7 +391,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         )}
 
-        {/* Colossal Awakened Titan God Boss HP Bar (10,000,000 HP) */}
+        {/* Colossal Awakened Titan God Boss HP Bar (10,500,000 HP) */}
         {hud.titanBoss && (
           <div className="w-full bg-slate-950/92 border border-amber-400/90 rounded-lg px-3 py-1.5 shadow-xl">
             <div className="flex items-center justify-between gap-2 text-[11px] font-bold mb-1">
@@ -488,24 +476,35 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         )}
 
-        {/* Offshore Sea Event Countdown */}
-        {!hud.seaEventActive && hud.seaEventCountdownSec > 0 && (
-          <div className="w-full bg-slate-950/92 border border-cyan-400/75 rounded-lg px-3 py-1.5 shadow-xl flex items-center justify-between text-[11px]">
-            <span className="font-bold text-cyan-300">
-              🌊 Biển Sâu (&gt;800m): Thủy Quái đang tiếp cận...
-            </span>
-            <span className="font-num font-extrabold text-amber-300 text-xs">
-              {hud.seaEventCountdownSec}s
-            </span>
+        {/* Deep Sea Ultra-Rare Spawn Monitor (>800m from all islands) */}
+        {hud.inDeepSea && (!hud.seaEventActive || !hud.krakenActive) && (
+          <div className="w-full bg-slate-950/92 border border-cyan-400/75 rounded-lg px-3 py-1.5 shadow-xl flex flex-col gap-0.5 text-[10.5px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-cyan-300">
+                🌊 VÙNG BIỂN SÂU (&gt;800m · Hiếm)
+              </span>
+              <span className="font-num text-amber-300 font-bold">
+                {!hud.seaEventActive ? `Sea Beast (5%): ${hud.seaCheckRemainingSec}s` : 'Sea Beast Active'}
+              </span>
+            </div>
+            {!hud.krakenActive && (
+              <div className="flex items-center justify-between gap-2 text-[10px] text-fuchsia-300">
+                <span>🐙 Dấu hiệu Đại Boss Kraken (150M HP)</span>
+                <span className="font-num font-bold">
+                  {Math.floor(hud.krakenSpawnRemainingSec / 60)}:
+                  {String(hud.krakenSpawnRemainingSec % 60).padStart(2, '0')}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Active 3 Sea Beast Boss HP Bars (Total 3,000,000 HP) */}
+        {/* Active 3 Sea Beast Boss HP Bars (Total 4,725,000 HP · +50% Buffed) */}
         {hud.seaEventActive && hud.seaBeasts.length > 0 && (
           <div className="w-full bg-slate-950/92 border border-cyan-400/80 rounded-lg px-3 py-1.5 shadow-xl space-y-1">
             <div className="flex items-center justify-between text-[11px] font-bold">
               <span className="text-cyan-300 font-display text-xs">
-                🐉 SEA EVENT: 3 THỦY QUÁI
+                🐉 SEA EVENT (+50% SỨC MẠNH): 3 THỦY QUÁI
               </span>
               <span className="font-num text-amber-300">
                 {seaTotalHp.toLocaleString('vi-VN')} / {seaTotalMaxHp.toLocaleString('vi-VN')}

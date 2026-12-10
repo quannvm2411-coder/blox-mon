@@ -44,15 +44,15 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
 }) => {
   const activeRace = RACES[saveData.race];
   const v4Meta = V4_RACE_META[saveData.race];
-  const equippedGun = GUNS[saveData.equippedGun];
+  const equippedGun = saveData.equippedGun ? GUNS[saveData.equippedGun] : null;
   const equippedMelee = saveData.equippedMelee ? MELEES[saveData.equippedMelee] : null;
   const equippedSword = saveData.equippedSword ? SWORDS[saveData.equippedSword] : null;
   const equippedFruitId = saveData.equippedFruit;
   const isGomu = equippedFruitId === 'gomu';
   const gearMeta = GOMU_GEAR_META[hud.gomuGear];
 
-  let activeKey: MasteryKey = equippedFruitId ?? saveData.equippedGun;
-  let activeTitle = 'Chưa có Trái';
+  let activeKey: MasteryKey = equippedFruitId ?? 'basic_combat';
+  let activeTitle = '🥊 Đấm Tay Cơ Bản (Basic Combat)';
   let activeSkills: SkillDef[] = [];
 
   if (hotbarSlot === 1) {
@@ -64,13 +64,20 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
         : `${fruitDef.icon} ${fruitDef.vietnameseName}`;
       activeSkills = isGomu ? getGomuSkillsForGear(hud.gomuGear) : fruitDef.skills;
     } else {
-      activeTitle = 'Chưa có Trái Ác Quỷ';
+      activeKey = 'basic_combat';
+      activeTitle = '🥊 Đấm Tay Cơ Bản (Combo 4 Đòn M1)';
       activeSkills = [];
     }
   } else if (hotbarSlot === 2) {
-    activeKey = saveData.equippedGun;
-    activeTitle = `${equippedGun.name} (${equippedGun.vietnameseName})`;
-    activeSkills = equippedGun.skills;
+    if (equippedGun) {
+      activeKey = equippedGun.id;
+      activeTitle = `${equippedGun.name} (${equippedGun.vietnameseName})`;
+      activeSkills = equippedGun.skills;
+    } else {
+      activeKey = 'basic_combat';
+      activeTitle = 'Chưa sở hữu Súng (Gặp Thợ Súng)';
+      activeSkills = [];
+    }
   } else if (hotbarSlot === 3) {
     if (equippedMelee) {
       activeKey = equippedMelee.id;
@@ -91,7 +98,7 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
     }
   }
 
-  const mastery = saveData.mastery[activeKey] ?? { level: 600, exp: 0, maxExp: 50000 };
+  const mastery = saveData.mastery[activeKey] ?? { level: 1, exp: 0, maxExp: 100 };
   const masteryPct = Math.min(100, (mastery.exp / (mastery.maxExp || 1)) * 100);
 
   const raceCd = hud.raceCooldown ?? 0;
@@ -119,7 +126,7 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
           ? FRUITS[equippedFruitId].color
           : '#ffffff'
       : hotbarSlot === 2
-        ? equippedGun.color
+        ? equippedGun?.color ?? '#94a3b8'
         : hotbarSlot === 3
           ? equippedMelee?.color ?? '#94a3b8'
           : equippedSword?.color ?? '#94a3b8';
@@ -272,13 +279,14 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
               ? isGomu
                 ? `${FRUITS[equippedFruitId].name} · G${hud.gomuGear}`
                 : `${FRUITS[equippedFruitId].icon} ${FRUITS[equippedFruitId].name}`
-              : 'Trái Ác Quỷ'}
+              : '🥊 Đấm Tay'}
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectSlot(2)}
+          title={equippedGun ? `${equippedGun.name} — Phím [2]` : 'Súng [2] — Mua tại Thợ Súng (Đảo Trung Tâm)'}
           className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
             hotbarSlot === 2
               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
@@ -287,7 +295,7 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
         >
           <span className="font-num bg-slate-800 text-white px-1 py-0.2 rounded text-[10px]">2</span>
           <Crosshair className="w-3.5 h-3.5 text-emerald-400" />
-          <span>{equippedGun.name}</span>
+          <span>{equippedGun ? equippedGun.name : 'Súng'}</span>
         </button>
 
         <button
@@ -323,13 +331,19 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
         <button
           type="button"
           onClick={onTriggerRaceSkill}
-          title={`[T] ${activeRace.vietnameseName} — ${activeRace.activeName}: ${activeRace.activeDesc}`}
+          title={
+            hud.raceTier >= 3
+              ? `[T] ${activeRace.vietnameseName} V${hud.raceTier} — ${activeRace.activeName}: ${activeRace.activeDesc}`
+              : `Tộc ${activeRace.name} (Hiện V${hud.raceTier}) — Cần tiến hóa lên Tộc V3 tại Alchemist Arowe để mở khóa [T]!`
+          }
           className={`relative flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-            raceActive
-              ? 'bg-amber-500/30 border-amber-300 text-amber-100'
-              : raceOnCd
-                ? 'bg-slate-900/90 border-slate-700 text-slate-400'
-                : 'bg-slate-900/90 border-cyan-400/70 text-cyan-100 hover:bg-slate-800'
+            hud.raceTier < 3
+              ? 'bg-slate-900/80 border-slate-800 text-slate-500 hover:bg-slate-800'
+              : raceActive
+                ? 'bg-amber-500/30 border-amber-300 text-amber-100'
+                : raceOnCd
+                  ? 'bg-slate-900/90 border-slate-700 text-slate-400'
+                  : 'bg-slate-900/90 border-cyan-400/70 text-cyan-100 hover:bg-slate-800'
           }`}
         >
           <div className="relative w-5 h-5 flex items-center justify-center shrink-0">
@@ -340,22 +354,25 @@ export const HotbarAndSkills: React.FC<HotbarAndSkillsProps> = ({
                 cy="14"
                 r={RING_RADIUS}
                 fill="none"
-                stroke={raceActive ? '#facc15' : raceOnCd ? '#38bdf8' : activeRace.color}
+                stroke={hud.raceTier < 3 ? '#475569' : raceActive ? '#facc15' : raceOnCd ? '#38bdf8' : activeRace.color}
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeDasharray={RING_CIRCUMFERENCE}
-                strokeDashoffset={raceOnCd ? raceRingOffset : 0}
+                strokeDashoffset={hud.raceTier < 3 ? RING_CIRCUMFERENCE : raceOnCd ? raceRingOffset : 0}
               />
             </svg>
             <span className="absolute font-num text-[9px] font-extrabold text-white">T</span>
           </div>
           <span>
-            {activeRace.icon}{' '}
-            {raceActive
-              ? `${hud.raceActiveRemaining.toFixed(1)}s`
-              : raceOnCd
-                ? `${raceCd.toFixed(1)}s`
-                : activeRace.name}
+            {hud.raceTier < 3
+              ? `🔒 ${activeRace.icon} V${hud.raceTier}`
+              : `${activeRace.icon} ${
+                  raceActive
+                    ? `${hud.raceActiveRemaining.toFixed(1)}s`
+                    : raceOnCd
+                      ? `${raceCd.toFixed(1)}s`
+                      : `${activeRace.name} V${hud.raceTier}`
+                }`}
           </span>
         </button>
 

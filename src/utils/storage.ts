@@ -5,23 +5,24 @@ import {
   generateDealerStock,
   GUN_LIST,
   ISLANDS,
-  MAX_MASTERY_LEVEL,
   MELEE_LIST,
   SWORD_LIST,
 } from '../data/gameData';
 import {
   FruitId,
   GameSettings,
+  GunId,
   IslandId,
   MasteryKey,
   MasteryProgress,
   MeleeId,
+  RaceTier,
   SaveData,
   SwordId,
   UnlockProgressData,
 } from '../types/game';
 
-const SAVE_KEY = 'blox_seas_3d_sea4_save_v1';
+const SAVE_KEY = 'blox_seas_3d_zero_to_hero_v2';
 const SETTINGS_KEY = 'blox_seas_3d_sea4_settings_v1';
 const DEALER_KEY = 'blox_seas_3d_sea4_dealer_stock_v1';
 const CODES_KEY = 'blox_seas_3d_sea4_redeemed_codes_v1';
@@ -46,6 +47,12 @@ export function createDefaultUnlockProgress(): UnlockProgressData {
     sea1BossesDefeated: [],
     fireDragonKingKills: 0,
     nightMobsKilled: 0,
+    redFlower: false,
+    blueFlower: false,
+    yellowFlower: false,
+    chestsCollected: 0,
+    bossesKilled: 0,
+    raidsCompleted: 0,
   };
 }
 
@@ -69,81 +76,50 @@ export function saveAdminUnlockedFlag(unlocked: boolean): void {
   }
 }
 
-function buildUnlockedMastery(): Partial<Record<MasteryKey, MasteryProgress>> {
-  const m: Partial<Record<MasteryKey, MasteryProgress>> = {};
-  for (const f of Object.values(FRUITS)) {
-    m[f.id] = {
-      level: MAX_MASTERY_LEVEL,
-      exp: 0,
-      maxExp: expForNextMastery(MAX_MASTERY_LEVEL),
-    };
-  }
-  for (const g of GUN_LIST) {
-    m[g.id] = {
-      level: MAX_MASTERY_LEVEL,
-      exp: 0,
-      maxExp: expForNextMastery(MAX_MASTERY_LEVEL),
-    };
-  }
-  for (const ml of MELEE_LIST) {
-    m[ml.id] = {
-      level: MAX_MASTERY_LEVEL,
-      exp: 0,
-      maxExp: expForNextMastery(MAX_MASTERY_LEVEL),
-    };
-  }
-  for (const sw of SWORD_LIST) {
-    m[sw.id] = {
-      level: MAX_MASTERY_LEVEL,
-      exp: 0,
-      maxExp: expForNextMastery(MAX_MASTERY_LEVEL),
-    };
-  }
-  return m;
-}
-
 export function createDefaultSaveData(): SaveData {
   const adminPersisted = loadAdminUnlockedFlag();
   return {
-    level: 1000,
+    level: 1,
     exp: 0,
-    beli: 1000000,
-    fragments: 10000,
-    bounty: 2500000,
-    honor: 2500000,
+    beli: 0,
+    fragments: 0,
+    bounty: 0,
+    honor: 0,
     faction: 'pirates',
     race: 'shark',
+    raceTier: 1,
     pvpEnabled: true,
     chosenStart: false,
     laughTaleUnlocked: false,
-    statPoints: 4000,
+    statPoints: 0,
     stats: {
-      melee: 250,
-      defense: 250,
-      gun: 250,
-      sword: 250,
-      fruit: 250,
+      melee: 1,
+      defense: 1,
+      gun: 1,
+      sword: 1,
+      fruit: 1,
     },
-    equippedFruit: 'gomu',
-    equippedGun: 'soul_guitar',
-    ownedGuns: [...DEFAULT_LEGENDARY_GUNS],
+    equippedFruit: null,
+    equippedGun: null,
+    ownedGuns: [],
     equippedMelee: null,
     ownedMelees: [],
     equippedSword: null,
     ownedSwords: [],
     swordStatBonusGranted: true,
     unlockProgress: createDefaultUnlockProgress(),
-    inventoryFruits: ['gomu'],
-    mastery: buildUnlockedMastery(),
-    activeQuest: null,
-    lastIsland: 'central',
-    unlockedAwakenings: ['flame', 'ice', 'dough'],
-    awakenedSkills: {
-      gomu: ['Z', 'X', 'C', 'V', 'F'],
-      flame: ['Z', 'X', 'C', 'V', 'F'],
-      ice: ['Z', 'X', 'C', 'V', 'F'],
-      dough: ['Z', 'X', 'C', 'V', 'F'],
+    inventoryFruits: [],
+    mastery: {
+      basic_combat: {
+        level: 1,
+        exp: 0,
+        maxExp: expForNextMastery(1),
+      },
     },
+    activeQuest: null,
+    lastIsland: 'starter',
+    unlockedAwakenings: [],
+    awakenedSkills: {},
     hasAncientGear: false,
     v4Unlocked: false,
     sahurUnlocked: false,
@@ -178,11 +154,6 @@ export function loadSaveData(): SaveData {
       ...def.mastery,
       ...(parsed.mastery ?? {}),
     };
-    for (const f of Object.values(FRUITS)) {
-      if (!mergedMastery[f.id]) {
-        mergedMastery[f.id] = def.mastery[f.id];
-      }
-    }
 
     const isFruitAllowed = (id: FruitId): boolean => {
       if (!allFruitIds.has(id)) return false;
@@ -191,36 +162,30 @@ export function loadSaveData(): SaveData {
       return true;
     };
 
-    const savedEquipped =
-      parsed.equippedFruit && isFruitAllowed(parsed.equippedFruit)
-        ? parsed.equippedFruit
-        : 'gomu';
-
     const rawInv = Array.isArray(parsed.inventoryFruits)
-      ? parsed.inventoryFruits.filter((id) => isFruitAllowed(id))
+      ? Array.from(new Set(parsed.inventoryFruits.filter((id): id is FruitId => isFruitAllowed(id))))
       : [];
 
-    const mergedInv = [...rawInv];
-    if (!mergedInv.includes('gomu')) {
-      mergedInv.unshift('gomu');
+    if (sahurUnlocked && !rawInv.includes('sahur')) {
+      rawInv.unshift('sahur');
     }
-    if (sahurUnlocked && !mergedInv.includes('sahur')) {
-      mergedInv.unshift('sahur');
-    }
-    if (saitamaUnlocked && !mergedInv.includes('saitama')) {
-      mergedInv.unshift('saitama');
+    if (saitamaUnlocked && !rawInv.includes('saitama')) {
+      rawInv.unshift('saitama');
     }
 
-    const validGunIds = new Set(GUN_LIST.map((g) => g.id));
-    const parsedGuns = Array.isArray(parsed.ownedGuns)
-      ? parsed.ownedGuns.filter((id) => validGunIds.has(id))
+    const savedEquipped: FruitId | null =
+      parsed.equippedFruit && isFruitAllowed(parsed.equippedFruit) && rawInv.includes(parsed.equippedFruit)
+        ? parsed.equippedFruit
+        : null;
+
+    const validGunIds = new Set<GunId>(GUN_LIST.map((g) => g.id));
+    const ownedGuns = Array.isArray(parsed.ownedGuns)
+      ? Array.from(new Set(parsed.ownedGuns.filter((id): id is GunId => validGunIds.has(id))))
       : [];
-    const ownedGuns =
-      parsedGuns.length > 0 ? parsedGuns : [...DEFAULT_LEGENDARY_GUNS];
-    const equippedGun =
+    const equippedGun: GunId | null =
       parsed.equippedGun && ownedGuns.includes(parsed.equippedGun)
         ? parsed.equippedGun
-        : ownedGuns[ownedGuns.length - 1] ?? 'soul_guitar';
+        : ownedGuns[0] ?? null;
 
     const validMeleeIds = new Set<MeleeId>(MELEE_LIST.map((m) => m.id));
     const ownedMelees = Array.isArray(parsed.ownedMelees)
@@ -240,14 +205,8 @@ export function loadSaveData(): SaveData {
         ? parsed.equippedSword
         : ownedSwords[0] ?? null;
 
-    const needsSwordBonus =
-      !parsed.swordStatBonusGranted || parsed.stats?.sword === undefined;
-    const baseStatPoints =
-      typeof parsed.statPoints === 'number' ? parsed.statPoints : def.statPoints;
-    const statPoints = needsSwordBonus ? baseStatPoints + 1000 : baseStatPoints;
-
     const safeLastIsland: IslandId =
-      parsed.lastIsland && parsed.lastIsland in ISLANDS ? parsed.lastIsland : 'central';
+      parsed.lastIsland && parsed.lastIsland in ISLANDS ? parsed.lastIsland : 'starter';
 
     const rawUnlock = parsed.unlockProgress ?? createDefaultUnlockProgress();
     const unlockProgress: UnlockProgressData = {
@@ -258,9 +217,18 @@ export function loadSaveData(): SaveData {
         : [],
     };
 
+    const rawTier = Number(parsed.raceTier);
+    const v4Unlocked = Boolean(parsed.v4Unlocked);
+    const raceTier: RaceTier = v4Unlocked
+      ? 4
+      : rawTier === 3 || rawTier === 2 || rawTier === 1 || rawTier === 4
+        ? (rawTier as RaceTier)
+        : 1;
+
     return {
       ...def,
       ...parsed,
+      raceTier,
       lastIsland: safeLastIsland,
       equippedFruit: savedEquipped,
       equippedGun,
@@ -270,25 +238,20 @@ export function loadSaveData(): SaveData {
       equippedSword,
       ownedSwords,
       swordStatBonusGranted: true,
-      statPoints,
+      statPoints: typeof parsed.statPoints === 'number' ? parsed.statPoints : def.statPoints,
       unlockProgress,
       stats: {
         ...def.stats,
         ...(parsed.stats ?? {}),
-        sword: typeof parsed.stats?.sword === 'number' ? parsed.stats.sword : 250,
       },
       mastery: mergedMastery,
-      inventoryFruits: mergedInv,
+      inventoryFruits: rawInv,
       unlockedAwakenings: Array.isArray(parsed.unlockedAwakenings)
         ? parsed.unlockedAwakenings
-        : def.unlockedAwakenings,
-      awakenedSkills: {
-        ...def.awakenedSkills,
-        ...(parsed.awakenedSkills ?? {}),
-        gomu: ['Z', 'X', 'C', 'V', 'F'],
-      },
+        : [],
+      awakenedSkills: parsed.awakenedSkills ?? {},
       hasAncientGear: Boolean(parsed.hasAncientGear),
-      v4Unlocked: Boolean(parsed.v4Unlocked),
+      v4Unlocked,
       sahurUnlocked,
       saitamaUnlocked,
       adminUnlocked,
